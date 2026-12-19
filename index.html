@@ -1,87 +1,1583 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Leitura Gás</title>
+<title>Leitura de Gás</title>
 <meta name="description" content="Lançamento mensal da leitura do relógio de gás do Residencial Maria Angélica.">
-<meta name="theme-color" content="#1f1e1a">
+<meta name="theme-color" content="#0b3a57">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Leitura Gás">
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-  <script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:"13bf22e3-107c-4d24-b0da-5bfbc380acdc",serviceWorkerPath:"leitura-gas/sw.js",serviceWorkerUpdaterPath:"leitura-gas/sw.js",serviceWorkerParam:{scope:"/leitura-gas/"}});});</script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(async function(OneSignal){await OneSignal.init({appId:"13bf22e3-107c-4d24-b0da-5bfbc380acdc",serviceWorkerPath:"leitura-gas/sw.js",serviceWorkerUpdaterPath:"leitura-gas/sw.js",serviceWorkerParam:{scope:"/leitura-gas/"}});});</script>
+<meta name="color-scheme" content="light only">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Martian+Mono:wght@400;600&display=swap">
 <style>
-  :root{--bg:#1f1e1a;--fg:#f4f2ea;--muted:#bdb8aa;--accent:#e2a400;--ink:#2a2100}
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#f6f5f1;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#f6f5f1}
-  #abertura{position:fixed;inset:0;z-index:5;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
-  #abertura img{width:96px;height:96px}
-  #abertura h1{margin:0;font-size:1.25rem;font-weight:700}
-  #abertura p{margin:0;color:var(--muted);font-size:.9rem;text-align:center;padding:0 24px}
-  .gira{width:22px;height:22px;border:3px solid #3a3833;border-top-color:var(--accent);border-radius:50%;animation:g 0.9s linear infinite}
-  @keyframes g{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion:reduce){.gira{animation:none}#abertura{transition:none}}
-  #abertura.some{opacity:0;pointer-events:none}
-  #instalar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);color:var(--fg);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-  #instalar img{width:40px;height:40px;flex:none}
-  #instalar div{flex:1;min-width:0;font-size:.88rem;line-height:1.35}
-  #instalar strong{display:block;font-size:.95rem}
-  #instalar button{font:inherit;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
-  #btnInstalar{background:var(--accent);color:var(--ink)}
-  #btnFechar{background:transparent;color:var(--muted);padding:10px 6px!important}
-  [hidden]{display:none!important}
+/* Layout: uma coluna estreita de app; faixa de abas no topo; mostradores de dígitos como no relógio de gás (inteiros escuros, decimais vermelhos); amarelo de tubulação de gás como acento */
+:root{
+  --bg:#f2f6f9; --surface:#ffffff; --sunk:#e8eef3; --line:#d3dde5;
+  --fg:#13222d; --muted:#51616d;
+  --accent:#0b6fa4; --accent-ink:#ffffff; --accent-soft:#dcecf6;
+--gas:#e2a400; --agua:#1b8fd6; --agua-ink:#0b5c8a; --agua-soft:#e3f1fb;
+  --dial:#1c1c1e; --dial-fg:#f4f2ea; --dial-red:#c8322b;
+  --ok:#2f7d4f; --ok-soft:#e1f1e6; --warn:#a85d00; --warn-soft:#fbeedd; --bad:#b3261e; --bad-soft:#f9e3e1;
+  --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Martian Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --r:10px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+header.top .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.brand h1{margin:0;font-size:1.25rem;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.brand .sub{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.pipe{display:inline-block;width:10px;height:28px;border-radius:5px;background:var(--accent);margin-right:2px;vertical-align:middle}
+.month{display:flex;align-items:center;gap:6px}
+.month label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+input,select,button{font:inherit;color:inherit}
+input[type=month],input[type=text],input[type=number],textarea,select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input:focus-visible,button:focus-visible,textarea:focus-visible,select:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:10px 14px;border-bottom:3px solid transparent;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+main{padding-top:20px;display:flex;flex-direction:column;gap:20px}
+.banner{padding:12px 14px;border-radius:var(--r);background:var(--warn-soft);color:var(--fg);border:1px solid var(--line);font-size:.92rem}
+.banner.bad{background:var(--bad-soft)}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.section-h h2{margin:0;font-size:1.05rem}
+.section-h .meta{font-size:.85rem;color:var(--muted)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.chip{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:10px 6px 8px;text-align:center;cursor:pointer;font-family:var(--f-mono);font-size:.9rem;font-variant-numeric:tabular-nums}
+.chip small{display:block;font-family:var(--f-body);font-size:.68rem;color:var(--muted);margin-top:2px;letter-spacing:.04em;text-transform:uppercase}
+.chip.done{background:var(--ok-soft);border-color:transparent}
+.chip.done small{color:var(--ok)}
+.chip[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.panel h3{margin:0;font-size:1.1rem}
+.photo-zone{display:grid;grid-template-columns:1fr;gap:12px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;cursor:pointer;background:var(--sunk)}
+.drop strong{font-size:1rem}
+.drop span{font-size:.85rem;color:var(--muted)}
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.drop{position:relative;cursor:default}
+.preview{position:relative;border-radius:12px;overflow:hidden;background:var(--dial);max-width:100%}
+.preview img{display:block;width:100%;max-height:320px;object-fit:contain}
+.status{font-size:.88rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.status.ok{color:var(--ok)} .status.warn{color:var(--warn)} .status.bad{color:var(--bad)}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.dial{display:inline-flex;gap:3px;padding:8px;background:var(--dial);border-radius:8px}
+.dial b{display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:2.1em;background:#000;color:var(--dial-fg);font-family:var(--f-mono);font-weight:600;font-size:1.25rem;border-radius:3px}
+.dial b.red{background:var(--dial-red);color:#fff}
+.dial .unit{align-self:flex-end;color:var(--dial-fg);font-size:.75rem;padding:0 4px 4px;font-family:var(--f-mono)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.field input.big{font-family:var(--f-mono);font-size:1.3rem;font-variant-numeric:tabular-nums;padding:10px 12px}
+.stepper{display:flex;align-items:stretch;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:max-content}
+.stepper button{border:0;background:var(--sunk);width:46px;font-size:1.3rem;cursor:pointer}
+.stepper input{border:0;border-radius:0;width:64px;text-align:center;font-family:var(--f-mono);font-size:1.3rem}
+.hint{font-size:.82rem;color:var(--muted)}
+.calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.calc div{background:var(--sunk);padding:10px 12px}
+.calc dt{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.calc dd{margin:2px 0 0;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:1rem}
+.btn{border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:var(--sunk);color:var(--fg);font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat .k{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.stat .v{font-family:var(--f-mono);font-size:1.25rem;font-variant-numeric:tabular-nums;margin-top:4px}
+.table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.9rem}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;background:var(--sunk)}
+td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+tfoot td{font-weight:700;background:var(--sunk);border-top:1px solid var(--line)}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:99px}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.pend{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.vazio{background:var(--sunk);color:var(--muted)}
+.chip.vazio{background:var(--sunk);border-color:transparent}
+.chip.vazio small{color:var(--muted)}
+.thumb{width:44px;height:32px;object-fit:cover;border-radius:4px;display:block;cursor:pointer;background:var(--dial)}
+textarea{width:100%;min-height:90px;font-family:var(--f-mono);font-size:.9rem}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:30;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+.empty{padding:26px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px}
+.chip:disabled{cursor:not-allowed;opacity:.55}
+.chip.mine{border-color:var(--accent)}
+.chip.mine small{color:var(--fg);font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list .it{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.list .it:last-child{border-bottom:0}
+.list .it .who{min-width:0;overflow-wrap:anywhere}
+.list .it .apto{font-family:var(--f-mono);font-weight:600;min-width:3.5em}
+.btn.sm{padding:7px 12px;font-size:.85rem;border-radius:8px}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.9rem;background:var(--bad-soft);padding:10px 12px;border-radius:10px}
+
+html,body{margin:0}
+.view{display:flex;flex-direction:column;gap:20px}
+.who-box{display:flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600}
+.linkbtn{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:4px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+/* ---------- guia de foto e recorte ---------- */
+.modal{position:fixed;inset:0;z-index:40;background:#121211;display:flex;flex-direction:column;color:#f4f2ea;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.modal h3{margin:4px 0 6px;font-size:1.1rem}
+.modal p{margin:0;font-size:.9rem;color:#d8d4c8}
+.modal .btn.ghost{background:#2c2b28;color:#f4f2ea}
+.guia-box{margin:auto;max-width:460px;width:100%;display:flex;flex-direction:column;gap:14px}
+.guia-box svg{width:100%;height:auto;display:block;border-radius:12px}
+.guia-box ul{margin:0;padding-left:18px;font-size:.9rem;color:#d8d4c8;display:flex;flex-direction:column;gap:4px}
+.guia-box label{display:flex;gap:8px;align-items:center;font-size:.85rem;color:#bdb8aa}
+.crop-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.crop-stage{position:relative;flex:1;min-height:240px;margin:10px 0;overflow:hidden;border-radius:10px;background:#000;touch-action:none;cursor:grab}
+.crop-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.crop-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.crop-tools input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+.crop-tools .lbl{font-size:.75rem;color:#bdb8aa;text-transform:uppercase;letter-spacing:.07em}
+
+.conf-box{margin:auto;max-width:460px;width:100%;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.conf-box img{display:block;width:100%;max-height:34vh;object-fit:contain;background:#000;border-radius:10px}
+.conf-sem{padding:16px;border:1px dashed #555;border-radius:10px;text-align:center;color:#d8d4c8;font-size:.9rem}
+.conf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.conf-item{background:#232220;border-radius:10px;padding:10px 12px}
+.conf-item .k{font-size:.72rem;color:#bdb8aa;text-transform:uppercase;letter-spacing:.07em}
+.conf-item .v{font-family:var(--f-mono);font-size:1.35rem;font-variant-numeric:tabular-nums;margin-top:2px;color:#fff}
+.conf-item.wide{grid-column:1/-1}
+.conf-alerta{background:#4a2a00;color:#ffd9a0;border-radius:10px;padding:10px 12px;font-size:.88rem}
+/* ---------- água e rateio ---------- */
+.logo{width:34px;height:34px;vertical-align:middle;margin-right:6px;flex:none}
+.brand h1{display:flex;align-items:center}
+.pessoas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pessoas .p{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;background:var(--surface)}
+.pessoas .p b{font-family:var(--f-mono);font-weight:600}
+.pessoas .p.alterado{border-color:var(--agua);box-shadow:0 0 0 1px var(--agua) inset}
+.pessoas .stepper{border:0}
+.pessoas .stepper button{width:32px;font-size:1.1rem}
+.pessoas .stepper input{width:40px;font-size:1rem;padding:6px 2px}
+tr.eu td{background:var(--agua-soft);font-weight:700}
+.tag-agua{color:var(--agua-ink)}
+
+  /* ---------- gráfico de consumo por apartamento ---------- */
+  .aptlink{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:2.4em;height:2.4em;padding:0 .45em;border:1.5px solid var(--accent);border-radius:999px;background:none;font:inherit;font-weight:700;line-height:1;color:var(--accent);text-decoration:none;cursor:pointer;transition:background .15s,color .15s}
+  .aptlink:hover,.aptlink:focus-visible{background:var(--accent);color:var(--surface);outline:none}
+  .mural{display:flex;flex-direction:column;gap:10px}
+  .aviso{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px}
+  .aviso-h{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+  .aviso-h strong{font-size:1rem}
+  .aviso-h time{font-size:.78rem;color:var(--muted)}
+  .aviso p{margin:6px 0 0;white-space:pre-wrap;line-height:1.45;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+  .aviso .linkbtn{margin-top:6px;padding:4px 0;font-size:.8rem}
+  .aptlink.aptoff,.aptlink.aptoff:hover{border-color:var(--line);color:var(--muted);background:none;font-weight:600;cursor:default}
+  .chartbox{position:fixed;inset:0;z-index:35;background:rgba(10,20,28,.55);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+  .chartcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;width:100%;max-width:720px;max-height:100%;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .charthead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .charthead h3{margin:0;font-size:1.1rem}
+  .chartpick{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
+  .chartstats{display:flex;flex-wrap:wrap;gap:18px;font-size:.8rem;color:var(--muted)}
+  .chartstats b{display:block;color:var(--fg);font-family:var(--f-mono);font-size:1rem;font-weight:600}
+  .chartwrap{overflow:hidden;width:100%}
+  .chartwrap svg{display:block;width:100%;height:auto}
+  .chartnote{margin:0;font-size:.75rem;line-height:1.4;color:var(--muted);opacity:.7}
+/* ---------- navegação inferior + relatório novo (v36) ---------- */
+nav.tabs{display:none!important}
+#whoBox{display:none!important}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.month input[type=month]{border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;border-color:transparent}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--surface);border-top:1px solid var(--line);padding:6px 6px calc(10px + env(safe-area-inset-bottom,0px))}
+.bnav .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;color:var(--muted);font:600 .75rem var(--f-body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bnav button[aria-current=page]{color:var(--accent);font-weight:700}
+.bnav svg{width:22px;height:22px}
+.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.chips{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.chip{padding:10px 3px 8px;min-width:0}
+.chip small{font-size:.5rem;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.repcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.repcard{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line)}
+.repcard.dark{background:var(--fg);color:#fff;border-color:var(--fg)}
+.repcard .k{font-size:.85rem;color:var(--muted)}
+.repcard .u{font-size:.8rem;color:var(--muted)}
+.repcard.dark .k,.repcard.dark .u{color:#c9d1d7}
+.repcard .v{font-family:var(--f-mono);font-size:1.4rem;font-weight:600;font-variant-numeric:tabular-nums}
+.repbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.repbtns .btn{border-radius:12px;min-height:46px;padding:10px 12px}
+.repbtns .btn.ghost{background:var(--surface);border:1px solid var(--line)}
+.replist{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.reprow{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:48px;width:100%;background:none;border:0;border-bottom:1px solid var(--sunk);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.reprow:last-child{border-bottom:0}
+.reprow .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.reprow .ap{width:64px;font-weight:700;flex:none}
+.reprow .ln{flex:1;min-width:0;font-family:var(--f-mono);font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reprow .cs{font-family:var(--f-mono);font-size:.85rem;font-weight:600;font-variant-numeric:tabular-nums}
+.maislist{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.maislist button{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px;border:0;border-bottom:1px solid var(--sunk);background:none;font:600 .95rem var(--f-body);color:var(--fg);cursor:pointer;text-align:left}
+.maislist button:last-child{border-bottom:0}
+/* casca instalável: convites de instalar e de lembretes */
+.convite{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:18;background:#13222d;color:#f2f6f9;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto}
+.convite .ic{font-size:1.6rem;flex:none;line-height:1}
+.convite img{width:36px;height:36px;flex:none}
+.convite div{flex:1;min-width:0;font-size:.88rem;line-height:1.35}
+.convite strong{display:block;font-size:.95rem}
+.convite button{font:inherit;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--gas);color:#2a2100}
+.convite button.x{background:transparent;color:#9fb0bd;padding:10px 4px}
 </style>
 </head>
 <body>
-<iframe id="app" title="Leitura de Gás" allow="clipboard-write; fullscreen"
-  src="https://script.google.com/macros/s/AKfycbxgBOSS1P28BbAguKn8oHrk-C91yU117M8oS1F3EvRrp-3MfltVxxOZyskfi1vHfmVR/exec"></iframe>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div>
+        <div class="sub" id="subTit">Leitura de gás</div>
+        <h1><svg class="logo" id="logoGas" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1f1e1a"/><g transform="translate(5.0,5.0) scale(0.9)"><path d="M50 8 C58 22 74 32 74 52 C74 66 63 76 50 76 C37 76 26 66 26 52 C26 40 33 33 37 24 C39 33 43 37 47 38 C45 27 46 17 50 8 Z" fill="#e2a400"/><path d="M50 40 C55 48 62 52 62 60 C62 67 56 72 50 72 C44 72 38 67 38 60 C38 54 42 50 44 45 C45 50 47 52 49 52 C48 48 48 44 50 40 Z" fill="#ffe7a3"/><rect x="24" y="80" width="52" height="11" rx="2.5" fill="#000"/><rect x="26.5" y="82" width="8" height="7" fill="#4a4842"/><rect x="36.5" y="82" width="8" height="7" fill="#4a4842"/><rect x="46.5" y="82" width="8" height="7" fill="#4a4842"/><rect x="56.5" y="82" width="8" height="7" fill="#c8322b"/><rect x="66.5" y="82" width="8" height="7" fill="#c8322b"/></g></svg><svg class="logo" id="logoDev" hidden viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="lgesq"><rect x="-10" y="-10" width="60" height="120"/></clipPath><clipPath id="lgdir"><rect x="50" y="-10" width="60" height="120"/></clipPath><radialGradient id="lgfOut" cx=".5" cy=".75" r=".7"><stop offset="0" stop-color="#ff9a1a"/><stop offset=".55" stop-color="#f2541b"/><stop offset="1" stop-color="#b3200f"/></radialGradient><radialGradient id="lgfMid" cx=".5" cy=".8" r=".7"><stop offset="0" stop-color="#ffe066"/><stop offset=".6" stop-color="#ffaa22"/><stop offset="1" stop-color="#ff7a10"/></radialGradient><radialGradient id="lgfIn" cx=".5" cy=".75" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#fff6c4"/><stop offset="1" stop-color="#ffe27a"/></radialGradient><radialGradient id="lgdBody" cx=".62" cy=".7" r=".7"><stop offset="0" stop-color="#7fd6ff"/><stop offset=".5" stop-color="#2a9df4"/><stop offset="1" stop-color="#0b4fa3"/></radialGradient><linearGradient id="lgdEdge" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#062f6b" stop-opacity=".55"/><stop offset=".35" stop-color="#062f6b" stop-opacity="0"/></linearGradient><radialGradient id="lgdCaustic" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e9fbff" stop-opacity=".95"/><stop offset="1" stop-color="#bff0ff" stop-opacity="0"/></radialGradient><filter id="lgsombra" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".45"/></filter><radialGradient id="lggl1" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient><radialGradient id="lggl2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2a9df4" stop-opacity=".5"/><stop offset="1" stop-color="#2a9df4" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" rx="22" fill="#0a1220"/><ellipse cx="34" cy="50" rx="34" ry="40" fill="url(#lggl1)"/><ellipse cx="66" cy="50" rx="34" ry="40" fill="url(#lggl2)"/><g transform="translate(50 52) scale(0.82) translate(-50 -60)" filter="url(#lgsombra)"><g clip-path="url(#lgesq)"><path d="M50 4C55 16 63 22 70 32C76 41 80 50 80 62A30 30 0 0 1 20 62C20 50 25 42 30 35C31 42 34 46 38 48C36 38 39 28 44 20C46 26 48 30 50 31C48 22 48 12 50 4Z" fill="url(#lgfOut)"/><path d="M50 22C54 32 62 38 66 48C69 55 70 61 69 67A19 19 0 0 1 31 67C30 59 34 52 38 47C39 52 42 55 45 56C44 47 46 38 50 30Z" fill="url(#lgfMid)"/><path d="M50 46C54 53 60 58 61 66A11 11 0 0 1 39 66C39 60 42 57 44 54C45 58 47 60 49 60C48 55 48 50 50 46Z" fill="url(#lgfIn)"/><circle cx="26" cy="22" r="1.4" fill="#ffd36b"/><circle cx="34" cy="10" r="1" fill="#ffe08a"/><circle cx="22" cy="34" r=".9" fill="#ffb347"/></g><g clip-path="url(#lgdir)"><path d="M50 6C50 6 46 12 40 20C30 34 20 48 20 62A30 30 0 0 0 80 62C80 48 70 34 60 20C54 12 50 6 50 6Z" fill="url(#lgdBody)"/><path d="M50 6C50 6 46 12 40 20C30 34 20 48 20 62A30 30 0 0 0 80 62C80 48 70 34 60 20C54 12 50 6 50 6Z" fill="url(#lgdEdge)"/><ellipse cx="60" cy="78" rx="12" ry="7" fill="url(#lgdCaustic)"/><path d="M66 36C72 44 76 52 76 60" stroke="#ffffff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-opacity=".9"/><ellipse cx="69" cy="68" rx="2.6" ry="4" fill="#ffffff" fill-opacity=".7" transform="rotate(-20 69 68)"/><path d="M54 86C62 87 70 84 74 78" stroke="#bff0ff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-opacity=".7"/></g><path d="M50 8V92" stroke="#ffffff" stroke-width="1.2" stroke-opacity=".35"/><ellipse cx="50" cy="56" rx="3" ry="30" fill="#ffffff" fill-opacity=".12"/></g></svg> <span id="condoName">Condomínio</span></h1>
+      </div>
+      <div class="row">
+        <div class="month">
+          <label for="mes">Mês</label>
+          <input type="month" id="mes">
+        </div>
+        <div class="who-box" id="whoBox" hidden>
+          <span id="whoTxt"></span>
+          <button type="button" class="linkbtn" id="sair">Sair</button>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="lancar">Gás</button>
+      <button role="tab" aria-selected="false" data-tab="relatorio">Relatório do gás</button>
+      <button role="tab" aria-selected="false" data-tab="mural" id="tab-mural">Mural</button>
+<button role="tab" aria-selected="false" data-tab="agua" id="tab-agua" hidden>Água</button>
+      <button role="tab" aria-selected="false" data-tab="ajustes" id="tab-ajustes" hidden>Ajustes</button>
+<button role="tab" aria-selected="false" data-tab="rateio" id="tab-rateio" hidden>Rateio da água</button>
+      <button role="tab" aria-selected="false" data-tab="notificacoes" id="tab-notificacoes" hidden>Notificações</button>
+    </nav>
+  </div>
+</header>
 
-<div id="abertura" role="status">
-  <img src="icon-192.png" alt="">
-  <h1>Leitura de Gás</h1>
-  <p id="aberturaMsg">Residencial Maria Angélica</p>
-  <div class="gira" aria-hidden="true"></div>
+<div class="wrap">
+<main>
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- LANÇAR -->
+  <section id="view-lancar" class="view">
+    <form id="login" class="panel" novalidate hidden>
+      <h3>Entrar</h3>
+      <p class="hint" style="margin:0">Use o PIN do seu apartamento, entregue pela administração do condomínio.</p>
+      <div class="fields">
+        <div class="field">
+          <label for="loginApto">Apartamento</label>
+          <select id="loginApto"></select>
+        </div>
+        <div class="field">
+          <label for="loginPin">PIN</label>
+          <input class="big" type="password" id="loginPin" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+        </div>
+      </div>
+      <div class="actions"><button class="btn" type="submit" id="loginBtn">Entrar</button></div>
+      <div class="status bad" id="loginErr" hidden></div>
+    </form>
+
+    <div class="section-h">
+      <h2 id="chipsTitle">Situação dos apartamentos</h2>
+      <span class="meta" id="progress">Carregando…</span>
+    </div>
+    <div class="chips" id="chips"></div>
+
+    <div id="formEmpty" class="empty" hidden><span id="formEmptyTxt"></span></div>
+
+    <form id="form" class="panel" hidden novalidate>
+      <div class="section-h">
+        <h3 id="formTitle">Apto</h3>
+        <span class="meta" id="formMeta"></span>
+      </div>
+
+      <label class="row" style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--fg);font-size:.95rem"><input type="checkbox" id="vazio"> Apartamento vazio neste mês (não precisa de leitura)</label>
+
+<div class="photo-zone">
+        <div class="drop">
+          <strong id="dropTitle">Foto do relógio</strong>
+          <span>Enquadre só o visor com os números, de frente e com boa luz.</span>
+          <div class="actions" style="justify-content:center;margin-top:6px">
+            <button type="button" class="btn" id="btnCam">Tirar foto</button>
+            <button type="button" class="btn ghost" id="btnGal">Escolher da galeria</button>
+          </div>
+          <input class="vh" type="file" id="fotoCam" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+          <input class="vh" type="file" id="fotoGal" accept="image/*" tabindex="-1" aria-hidden="true">
+        </div>
+        <div class="preview" id="preview" hidden><img id="previewImg" alt="Foto do relógio de gás"></div>
+        <div class="status" id="ocrStatus" hidden></div>
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label for="leitura">Leitura do relógio (m³)</label>
+          <input class="big" type="text" id="leitura" inputmode="decimal" placeholder="0000,000" autocomplete="off">
+          <span class="hint" id="leituraHint">Preenchida pela foto. Confira e corrija se precisar.</span>
+        </div>
+        <div class="field">
+          <label for="moradores">Moradores no mês</label>
+          <div class="stepper">
+            <button type="button" id="menos" aria-label="Diminuir">−</button>
+            <input type="number" id="moradores" min="0" max="20" value="1" inputmode="numeric">
+            <button type="button" id="mais" aria-label="Aumentar">+</button>
+          </div>
+        </div>
+      </div>
+
+      <dl class="calc">
+        <div><dt>Mês anterior</dt><dd id="cAnt">—</dd></div>
+        <div><dt>Leitura atual</dt><dd id="cAtual">—</dd></div>
+        <div><dt>Consumo</dt><dd id="cCons">—</dd></div>
+      </dl>
+      <div class="status" id="formWarn" hidden></div>
+
+      <div class="actions">
+        <button class="btn" id="salvar" type="submit">Salvar leitura</button>
+        <button class="btn ghost" id="cancelar" type="button">Cancelar</button>
+        <button class="btn ghost" id="excluir" type="button" hidden>Excluir lançamento</button>
+      </div>
+      <div class="confirm" id="confirmDel" hidden>
+        <span>Excluir a leitura deste apartamento neste mês?</span>
+        <button class="btn" type="button" id="delSim">Excluir</button>
+        <button class="btn ghost" type="button" id="delNao">Manter</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- RELATÓRIO -->
+  <section id="view-relatorio" class="view" hidden>
+    <div class="section-h"><h2 id="repTitle">Relatório</h2></div>
+    <div class="repcards" id="repCards"></div>
+    <div class="repbtns">
+      <button class="btn ghost" id="csvMes" type="button">Planilha do mês</button>
+      <button class="btn" id="pdfMes" type="button">Baixar PDF</button>
+    </div>
+    <div class="replist" id="repList"></div>
+    <p class="hint">Consumo em m³ = leitura do mês − leitura anterior. Toque num apartamento para ver o gráfico ou a foto.</p>
+    <div hidden>
+      <button class="btn ghost" id="csvTudo" type="button">Baixar histórico</button>
+      <div class="summary" id="summary"></div>
+      <table><thead><tr><th id="thValor" hidden></th></tr></thead><tbody id="repBody"></tbody><tfoot id="repFoot"></tfoot></table>
+    </div>
+  </section>
+
+  <!-- MURAL -->
+  <section id="view-mural" class="view" hidden>
+    <div class="section-h"><h2>Mural de avisos</h2></div>
+    <div id="muralLista" class="mural"></div>
+    <p class="hint" id="muralVazio" hidden>Nenhum aviso publicado ainda.</p>
+  </section>
+
+  <!-- ÁGUA -->
+<section id="view-agua" class="view" hidden>
+<div class="section-h">
+<h2 id="aguaTitle">Água</h2>
+<div class="actions">
+<button class="btn ghost" id="aguaCsvMes" type="button">Baixar rateio do mês</button>
+<button class="btn ghost" id="aguaCsvTudo" type="button">Baixar histórico</button>
+</div>
+</div>
+<div class="empty" id="aguaVazio" hidden></div>
+<div class="actions" id="aguaEditarBox" hidden><button class="btn" type="button" id="aguaEditar">Corrigir conta de água</button></div>
+
+<form id="aguaForm" class="panel" novalidate hidden>
+<div class="section-h"><h3 id="aguaFormTit">Lançar conta de água</h3><span class="meta" id="aguaFormMeta"></span></div>
+<div class="fields">
+<div class="field">
+<label for="aguaValor">Valor total da conta (R$)</label>
+<input class="big" type="text" id="aguaValor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+</div>
+<div class="field">
+<label for="aguaLeitura">Hidrômetro geral (m³)</label>
+<input class="big" type="text" id="aguaLeitura" inputmode="decimal" placeholder="00000" autocomplete="off">
+<span class="hint" id="aguaLeituraHint"></span>
+</div>
+</div>
+<div class="field">
+<label>Foto do hidrômetro geral</label>
+<span class="hint">Enquadre só o visor com os números, de frente e com boa luz. A leitura é preenchida pela foto; confira antes de salvar.</span>
+<div class="actions"><button type="button" class="btn" id="aguaBtnCam">Tirar foto</button><button type="button" class="btn ghost" id="aguaBtnGal">Escolher da galeria</button><span class="hint" id="aguaFotoTxt"></span></div>
+<input class="vh" type="file" id="aguaFotoCam" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input class="vh" type="file" id="aguaFotoGal" accept="image/*" tabindex="-1" aria-hidden="true">
+<div class="preview" id="aguaPreview" hidden><img id="aguaPreviewImg" alt="Foto do hidrômetro geral"></div>
+<div class="status" id="aguaOcrStatus" hidden></div>
+</div>
+<div class="field">
+<label>Pessoas por apartamento</label>
+<span class="hint">Vem dos moradores informados na leitura do gás deste mês (ou do último informado). Confira e ajuste se precisar; em azul, os que você alterou.</span>
+<div class="pessoas" id="aguaPessoas"></div>
+</div>
+<div class="actions">
+<button class="btn" type="submit" id="aguaSalvar">Salvar conta de água</button>
+<button class="btn ghost" type="button" id="aguaCancelar">Cancelar</button>
+<button class="btn ghost" type="button" id="aguaExcluir" hidden>Excluir lançamento</button>
+</div>
+<div class="confirm" id="aguaConfirmDel" hidden>
+<span>Excluir a conta de água deste mês?</span>
+<button class="btn" type="button" id="aguaDelSim">Excluir</button>
+<button class="btn ghost" type="button" id="aguaDelNao">Manter</button>
+</div>
+</form>
+
+<div id="aguaResultado" class="view" hidden>
+<div class="section-h"><h2 id="aguaResTit">Rateio</h2></div>
+<div class="summary" id="aguaSummary"></div>
+<div class="banner" id="aguaRegraAplicada"></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Apto</th><th class="num">Pessoas</th><th class="num">Uso comum R$</th><th class="num">Uso privado R$</th><th class="num">Total R$</th></tr></thead>
+<tbody id="aguaBody"></tbody>
+<tfoot id="aguaFoot"></tfoot>
+</table>
+</div>
+<p class="hint" id="aguaNota"></p>
+</div>
+</section>
+
+<!-- RATEIO DA ÁGUA (administração) -->
+<section id="view-rateio" class="view" hidden>
+<div class="panel">
+<h3>Regra de rateio da água</h3>
+<div class="summary" id="regraAtual"></div>
+<p class="hint" id="regraAtualTxt" style="margin:0"></p>
+</div>
+<form id="regraForm" class="panel" novalidate>
+<h3>Alterar a regra</h3>
+<div class="fields">
+<div class="field">
+<label for="regraComum">Uso comum (%)</label>
+<input class="big" type="text" id="regraComum" inputmode="decimal" placeholder="10">
+<span class="hint">Dividido igualmente entre os apartamentos.</span>
+</div>
+<div class="field">
+<label for="regraPessoas">Uso privado (%)</label>
+<input class="big" type="text" id="regraPessoas" readonly tabindex="-1">
+<span class="hint">O restante, dividido pelo número de pessoas.</span>
+</div>
+</div>
+<div class="field">
+<label for="regraDesde">Vale a partir de</label>
+<select id="regraDesde"></select>
+<span class="hint">Os meses anteriores continuam com a regra que estava valendo: nada do que já foi rateado muda.</span>
+</div>
+<div class="field">
+<label for="regraObs">Motivo da alteração</label>
+<input type="text" id="regraObs" maxlength="200" placeholder="ex.: aprovado na assembleia de 10/11">
+</div>
+<div class="status warn" id="regraAviso" hidden></div>
+<div class="actions"><button class="btn" type="submit" id="regraSalvar">Salvar nova regra</button></div>
+</form>
+<div class="section-h"><h2>Regra aplicada em cada mês</h2></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Mês</th><th class="num">Comum</th><th class="num">Privado</th><th>Regra vigente desde</th><th>Conta de água</th></tr></thead>
+<tbody id="regraMeses"></tbody>
+</table></div>
+<div class="section-h"><h2>Histórico de alterações (log)</h2><span class="meta">Também na aba “RateioAgua” da planilha</span></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Registrada em</th><th>Vale a partir de</th><th class="num">Comum</th><th class="num">Privado</th><th>Motivo</th></tr></thead>
+<tbody id="regraLog"></tbody>
+</table></div>
+</section>
+
+<!-- AJUSTES -->
+  <section id="view-ajustes" class="view" hidden>
+    <form id="cfgForm" class="panel" novalidate>
+      <h3>Ajustes do condomínio</h3>
+      <div class="field">
+        <label for="cfgNome">Nome do condomínio</label>
+        <input type="text" id="cfgNome" placeholder="Residencial …">
+      </div>
+      <div class="field">
+        <label for="cfgPreco">Preço do m³ de gás em R$ (opcional)</label>
+        <input type="text" id="cfgPreco" inputmode="decimal" placeholder="ex.: 12,50">
+        <span class="hint">Se preenchido, o relatório mostra o valor de cada apartamento.</span>
+      </div>
+      <div class="field">
+        <label>Apartamentos e PINs</label>
+        <div class="list" id="aptoList"></div>
+        <div class="row"><input type="text" id="novoApto" placeholder="Novo apto, ex.: 401" style="width:12em"><button type="button" class="btn ghost sm" id="addApto">Adicionar</button></div>
+        <span class="hint">Toque no número de um apto para corrigi-lo; as leituras já lançadas acompanham o novo número. Entregue a cada apartamento só o PIN dele. Gere um PIN novo quando o morador mudar.</span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="submit" id="cfgSalvar">Salvar ajustes</button>
+        <button class="btn ghost" type="button" id="copiarPins">Copiar lista de PINs</button>
+        <a class="btn ghost" id="abrirPlanilha" href="#" target="_blank" rel="noopener">Abrir planilha</a>
+      </div>
+    </form>
+  </section>
+
+<!-- NOTIFICAÇÕES -->
+<section id="view-notificacoes" class="view" hidden>
+  <form id="lemForm" class="panel" novalidate>
+    <h3>Notificações</h3>
+    <div class="field">
+      <label class="row" style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--fg);font-size:.95rem"><input type="checkbox" id="lemAtivo"> Enviar lembrete para quem ainda não lançou</label>
+    </div>
+    <div class="field">
+      <label>Recorrência</label>
+      <div class="row">
+        <span class="hint" style="margin:0">Todo mês, a partir do dia</span>
+        <select id="lemDia" aria-label="Dia do mês"></select>
+        <span class="hint" style="margin:0">às</span>
+        <select id="lemHora" aria-label="Horário"></select>
+      </div>
+      <span class="hint">Depois disso, quem não lançou recebe a notificação a cada 6 horas (nunca entre 22h e 8h) até lançar a leitura do mês.</span>
+    </div>
+    <div class="field">
+      <label for="lemTitulo">Título da notificação</label>
+      <input type="text" id="lemTitulo" maxlength="60" placeholder="Leitura do gás de {mês}">
+    </div>
+    <div class="field">
+      <label for="lemMensagem">Mensagem</label>
+      <textarea id="lemMensagem" rows="3" maxlength="240" placeholder="Apto {apto}: falta lançar a leitura do relógio. Toque para abrir o app."></textarea>
+      <span class="hint">Use {apto} e {mês} para o número do apartamento e o mês. Em branco, vale o texto de exemplo.</span>
+      <div class="status" id="lemPrevia"></div>
+    </div>
+    <div class="status" id="lemStatus"></div>
+    <div class="actions">
+      <button class="btn" type="submit" id="lemSalvar">Salvar notificação</button>
+      <button class="btn ghost" type="button" id="lemTeste">Enviar teste</button>
+    </div>
+  </form>
+  <form id="avisoForm" class="panel" novalidate>
+    <h3>Aviso para os moradores</h3>
+    <div class="field">
+      <label for="avisoTitulo">Título</label>
+      <input type="text" id="avisoTitulo" maxlength="60" placeholder="Aviso do condomínio">
+    </div>
+    <div class="field">
+      <label for="avisoTexto">Mensagem</label>
+      <textarea id="avisoTexto" rows="4" maxlength="600" placeholder="Ex.: Manutenção do gás amanhã, das 9h às 12h."></textarea>
+      <span class="hint">Fica guardado na aba Mural do app, para todos os moradores consultarem.</span>
+    </div>
+    <div class="field">
+      <label class="row" style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--fg);font-size:.95rem"><input type="checkbox" id="avisoNotificar" checked> Enviar também notificação no celular</label>
+    </div>
+    <div class="actions">
+      <button class="btn" type="submit" id="avisoEnviar">Publicar aviso</button>
+    </div>
+  </form>
+</section>
+<section id="view-mais" class="view" hidden>
+  <div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px">
+    <div><div class="hint" style="margin:0">Conectado como</div><strong id="maisWho">—</strong></div>
+  </div>
+  <div id="maisAdm" hidden>
+    <div class="section-h"><h2>Administração</h2></div>
+    <div class="maislist" id="maisList"></div>
+  </div>
+  <button class="btn ghost" id="maisSair" type="button" style="color:var(--bad)">Sair</button>
+</section>
+</main>
 </div>
 
-<div id="instalar" hidden>
-  <img src="icon-192.png" alt="">
-  <div><strong>Instalar o app</strong><span id="instalarTxt">Fica na tela inicial e abre em tela cheia.</span></div>
-  <button type="button" id="btnInstalar">Instalar</button>
-  <button type="button" id="btnFechar" aria-label="Agora não">✕</button>
+
+<!-- guia antes da câmera -->
+<div class="modal" id="guia" hidden role="dialog" aria-modal="true" aria-labelledby="guiaTit">
+  <div class="guia-box">
+    <h3 id="guiaTit">Como fotografar o relógio</h3>
+    <svg viewBox="0 0 400 230" aria-hidden="true">
+      <rect width="400" height="230" fill="#1c1c1e"/>
+      <rect x="30" y="40" width="340" height="150" rx="10" fill="none" stroke="#e2a400" stroke-width="3" stroke-dasharray="10 7"/>
+      <rect x="30" y="95" width="340" height="40" fill="rgba(226,164,0,.14)"/>
+      <g font-family="monospace" font-size="26" font-weight="700" text-anchor="middle">
+        <rect x="62" y="98" width="190" height="34" rx="3" fill="#000"/><rect x="252" y="98" width="96" height="34" rx="3" fill="#c8322b"/>
+        <text x="81" y="124" fill="#f4f2ea">0</text><text x="119" y="124" fill="#f4f2ea">0</text><text x="157" y="124" fill="#f4f2ea">0</text><text x="195" y="124" fill="#f4f2ea">5</text><text x="233" y="124" fill="#f4f2ea">6</text>
+        <text x="270" y="124" fill="#fff">9</text><text x="300" y="124" fill="#fff">6</text><text x="330" y="124" fill="#fff">4</text>
+      </g>
+      <text x="200" y="172" fill="#e2a400" font-size="13" text-anchor="middle" font-family="sans-serif">números do contador nesta faixa</text>
+      <text x="200" y="28" fill="#d8d4c8" font-size="13" text-anchor="middle" font-family="sans-serif">celular deitado, de frente para o visor</text>
+    </svg>
+    <ul>
+      <li>Vire o celular na horizontal e chegue perto: o visor deve ocupar a tela.</li>
+      <li>Fique de frente, sem inclinar, para não pegar reflexo no vidro.</li>
+      <li>Depois da foto você vai poder ajustar o recorte na moldura.</li>
+    </ul>
+    <label><input type="checkbox" id="guiaNao"> Não mostrar de novo</label>
+    <div class="actions">
+      <button type="button" class="btn" id="guiaOk">Abrir câmera</button>
+      <button type="button" class="btn ghost" id="guiaCancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ajuste do recorte -->
+<div class="modal" id="crop" hidden role="dialog" aria-modal="true" aria-labelledby="cropTit">
+  <div class="crop-top">
+    <h3 id="cropTit">Ajuste o visor na moldura</h3>
+    <p>Arraste e aproxime até os números do contador ficarem na faixa amarela.</p>
+  </div>
+  <div class="crop-stage" id="cropStage"><canvas id="cropCanvas"></canvas></div>
+  <div class="crop-tools">
+    <span class="lbl">Zoom</span><input type="range" id="cropZoom" min="0" max="100" value="0" aria-label="Zoom">
+  </div>
+  <div class="crop-tools" style="margin-top:6px">
+    <span class="lbl">Inclinação</span><input type="range" id="cropTilt" min="-20" max="20" step="0.5" value="0" aria-label="Inclinação">
+    <button type="button" class="btn ghost sm" id="cropRot">Girar 90°</button>
+  </div>
+  <div class="actions" style="margin-top:10px">
+    <button type="button" class="btn" id="cropOk">Usar recorte</button>
+    <button type="button" class="btn ghost" id="cropAll">Usar foto inteira</button>
+    <button type="button" class="btn ghost" id="cropCancel">Cancelar</button>
+  </div>
+</div>
+
+<!-- conferência antes de salvar -->
+<div class="modal" id="confere" hidden role="dialog" aria-modal="true" aria-labelledby="confTit">
+  <div class="conf-box">
+    <div>
+      <h3 id="confTit">Confira antes de salvar</h3>
+      <p id="confQuem"></p>
+    </div>
+    <img id="confFoto" alt="Foto do relógio" hidden>
+    <div class="conf-sem" id="confSemFoto" hidden>Sem foto do relógio neste lançamento.</div>
+    <p>Compare o número abaixo com a foto. Está igual?</p>
+    <div class="conf-grid">
+      <div class="conf-item wide"><div class="k">Leitura do relógio</div><div class="v" id="confLeit"></div></div>
+      <div class="conf-item"><div class="k">Moradores no mês</div><div class="v" id="confMor"></div></div>
+      <div class="conf-item"><div class="k">Consumo no período</div><div class="v" id="confCons"></div></div>
+    </div>
+    <div class="conf-alerta" id="confAlerta" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn" id="confOk">Está certo, salvar</button>
+      <button type="button" class="btn ghost" id="confVolta">Corrigir</button>
+    </div>
+  </div>
+</div>
+<nav class="bnav" aria-label="Navegação"><div class="in"><button type="button" data-go="gas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-7.5z"/></svg>Gás</button><button type="button" data-go="lancar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Lançar</button><button type="button" data-go="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-7"/></svg>Relatório</button><button type="button" data-go="mural"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Mural</button><button type="button" data-go="mais"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>Mais</button></div></nav>
+<div class="toast" id="toast" hidden></div>
+<div class="lightbox" id="lightbox" hidden><img id="lightImg" alt="Foto do relógio"></div>
+<div class="chartbox" id="chartBox" hidden role="dialog" aria-modal="true" aria-labelledby="chartTitle">
+  <div class="chartcard">
+    <div class="charthead"><h3 id="chartTitle">Consumo de gás</h3><button type="button" class="btn ghost" id="chartClose">Fechar</button></div>
+    <label class="chartpick" id="chartPickWrap" hidden>Apartamento <select id="chartPick"></select></label>
+    <div class="chartstats" id="chartStats"></div>
+    <div class="chartwrap" id="chartSvg"></div>
+    <p class="chartnote" id="chartNote"></p>
+  </div>
 </div>
 
 <script>
 (function(){
-  const $=id=>document.getElementById(id);
-  const ab=$("abertura");
-  function esconderAbertura(){ab.classList.add("some");setTimeout(()=>ab.hidden=true,400);}
-  $("app").addEventListener("load",()=>setTimeout(esconderAbertura,300));
-  setTimeout(()=>{ if(!ab.hidden){ $("aberturaMsg").textContent = navigator.onLine ? "Carregando… a primeira abertura pode levar alguns segundos." : "Sem internet. Conecte-se para lançar a leitura."; } }, 6000);
-  setTimeout(esconderAbertura, 15000);
+  const $ = (id)=>document.getElementById(id);
+  const st = {
+    nome:"", preco:null, aptos:[], leituraAuto:false, leituras:[],
+    sess:null, // {apto, pin, papel}
+    admin:null, // dados de administração (com PINs)
+    loaded:false, tab:"lancar", sel:null, foto:null, ocr:null
+  };
 
-  // service worker: permite instalar e abre a casca mais rápido
-  if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration("./").then(r=>r||navigator.serviceWorker.register("sw.js")).catch(()=>{});
+  // ---------- servidor ----------
+  // A tela roda no GitHub Pages e conversa com o Google só pelos dados (doPost do Apps Script).
+  // Não usa a conta Google do celular: funciona com várias contas conectadas e com cookies bloqueados.
+  const API="https://script.google.com/macros/s/AKfycbxgBOSS1P28BbAguKn8oHrk-C91yU117M8oS1F3EvRrp-3MfltVxxOZyskfi1vHfmVR/exec";
+  const LEITURA_SO=["obterDados","obterAvisos","entrar","adminObter"];   // pode repetir sem risco
+  async function call(fn){const args=[].slice.call(arguments,1);
+    const tentativas=LEITURA_SO.includes(fn)?2:1;let ultimo;
+    for(let i=0;i<tentativas;i++){
+      if(i)await new Promise(ok=>setTimeout(ok,1500));
+      let resp;
+      try{resp=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args}),credentials:"omit",redirect:"follow",cache:"no-store"});}
+      catch(e){ultimo=new Error(navigator.onLine===false?"Sem internet. Conecte-se e tente de novo.":"Não foi possível falar com o servidor. Tente de novo em instantes.");continue;}
+      let j=null;try{j=await resp.json();}catch(e){}
+      if(!resp.ok||!j){ultimo=new Error("O servidor não respondeu agora. Tente de novo em instantes.");continue;}
+      if(!j.ok)throw new Error(j.erro||"Algo deu errado. Tente de novo.");
+      return j.r;
+    }
+    throw ultimo;}
+  function errMsg(e){const m=(e&&e.message)||String(e||"");return m.replace(/^Exception:\s*/,"")||"Algo deu errado. Tente de novo.";}
 
-  // convite para instalar
-  const instalado = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  let pedido=null; const caixa=$("instalar");
-  function dispensado(){try{return localStorage.getItem("gas-instalar")==="nao";}catch(e){return false;}}
-  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedido=e;if(!instalado&&!dispensado())caixa.hidden=false;});
-  $("btnInstalar").addEventListener("click",async()=>{
-    if(pedido){pedido.prompt();const r=await pedido.userChoice;pedido=null;caixa.hidden=true;return;}
-    caixa.hidden=true;
+  // ---------- util ----------
+  function monthNow(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+  function monthLabel(m){if(!m)return"";const p=m.split("-");return ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+p[1]-1]+" de "+p[0];}
+  function parseNum(s){if(s==null)return null;s=String(s).trim().replace(/\s/g,"");if(!s)return null;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return isFinite(n)?n:null;}
+  function fmt(n,d){d=d==null?3:d;if(n==null||!isFinite(n))return"—";return n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});}
+  function fmtBRL(n){return fmt(n,2);}
+  function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2800);}
+  function banner(msg,bad){const b=$("banner");if(!msg){b.hidden=true;return;}b.textContent=msg;b.className="banner"+(bad?" bad":"");b.hidden=false;}
+  function mes(){return $("mes").value||monthNow();}
+  function cur(a,m){return st.leituras.find(r=>r.apto===a&&r.mes===m)||null;}
+  function prevReading(a,m){let b=null;st.leituras.forEach(r=>{if(r.apto===a&&r.mes<m&&!r.vazio&&r.leitura!==null&&isFinite(r.leitura)&&(!b||r.mes>b.mes))b=r;});return b;}
+  function fotoUrl(id,w){return id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w"+(w||600):null;}
+  function isAdmin(){return !!st.sess&&(st.sess.papel==="admin"||st.sess.papel==="dev");}
+function isDev(){return !!st.sess&&st.sess.papel==="dev";} // visão de desenvolvedor: água e rateio
+  function canLaunch(a){return !!st.sess&&(isAdmin()||(st.sess.apto===a&&mes()>=monthNow()));} // morador: só o mês atual; meses anteriores só a administração
+  function canView(a){return !!st.sess&&(isAdmin()||st.sess.apto===a);} // morador consulta o próprio lançamento em qualquer mês (só leitura nos meses fechados)
+  function saveSess(){try{st.sess?localStorage.setItem("gas-sess",JSON.stringify(st.sess)):localStorage.removeItem("gas-sess");}catch(e){}}
+
+  // ---------- abas ----------
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+  function setTab(t){st.tab=t;
+    document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===t)));
+    ["lancar","relatorio","mural","agua","ajustes","rateio","notificacoes","mais"].forEach(v=>$("view-"+v).hidden=v!==t);
+    if(t==="ajustes"||t==="notificacoes")loadAdmin();
+    if(t==="mural")loadMural();
+    render();
+  }
+  $("mes").value=monthNow();
+  $("mes").addEventListener("change",()=>{closeForm();st.aguaEdit=false;st.aguaFormMes=null;render();});
+
+  // ---------- entrar / sair ----------
+  function renderLogin(){
+    $("login").hidden=!!st.sess||!st.loaded;
+    const sel=$("loginApto"),keep=sel.value;sel.innerHTML="";
+    st.aptos.forEach(a=>{const o=document.createElement("option");o.value=a;o.textContent="Apto "+a;sel.appendChild(o);});
+    const o=document.createElement("option");o.value="__admin";o.textContent="Administração";sel.appendChild(o);
+    if(keep)sel.value=keep;
+    $("whoBox").hidden=!st.sess;
+    if(st.sess)$("whoTxt").textContent=isDev()?"Desenvolvedor":isAdmin()?"Administração":"Apto "+st.sess.apto;
+    $("tab-ajustes").hidden=!isAdmin();$("tab-notificacoes").hidden=!isAdmin();
+// água e rateio: só na visão de desenvolvedor; moradores e administração veem só o gás
+$("tab-agua").hidden=!isDev();$("tab-rateio").hidden=!isDev();
+$("logoGas").hidden=isDev();$("logoDev").hidden=!isDev();
+$("subTit").textContent=isDev()?"Gás e água · visão de desenvolvedor":"Leitura de gás";
+if(!isDev()&&(st.tab==="agua"||st.tab==="rateio")){st.tab="lancar";document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab==="lancar")));["lancar","relatorio","mural","agua","ajustes","rateio","notificacoes","mais"].forEach(x=>$("view-"+x).hidden=x!=="lancar");}
+  }
+  $("login").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const a=$("loginApto").value,pin=$("loginPin").value.trim();
+    if(!pin){$("loginPin").focus();return;}
+    $("loginBtn").disabled=true;$("loginErr").hidden=true;
+    try{
+      const r=await call("entrar",a==="__admin"?null:a,pin);
+      if(!r.papel||(a==="__admin"&&r.papel!=="admin"&&r.papel!=="dev")){$("loginErr").textContent="PIN incorreto. Confira com a administração.";$("loginErr").hidden=false;return;}
+      st.sess={apto:a==="__admin"?null:a,pin,papel:r.papel};saveSess();$("loginPin").value="";
+      render();if(!isAdmin())openForm(st.sess.apto);
+    }catch(err){$("loginErr").textContent=errMsg(err);$("loginErr").hidden=false;}
+    finally{$("loginBtn").disabled=false;}
   });
-  $("btnFechar").addEventListener("click",()=>{caixa.hidden=true;try{localStorage.setItem("gas-instalar","nao");}catch(e){}});
-  window.addEventListener("appinstalled",()=>{caixa.hidden=true;});
-  // iPhone: não tem botão automático; mostra a dica
-  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  if(ios&&!instalado&&!dispensado()){$("instalarTxt").textContent="Toque em Compartilhar e depois em “Adicionar à Tela de Início”.";$("btnInstalar").hidden=true;caixa.hidden=false;}
+  $("sair").addEventListener("click",()=>{st.sess=null;st.admin=null;saveSess();closeForm();setTab("lancar");});
+
+  // ---------- quadradinhos ----------
+  function renderChips(){
+    const m=mes(),box=$("chips");box.innerHTML="";let done=0;
+    st.aptos.forEach(a=>{
+      const r=cur(a,m);if(r)done++;
+      const mine=st.sess&&st.sess.apto===a;
+      const b=document.createElement("button");b.type="button";b.className="chip"+(r?(r.vazio?" vazio":" done"):"")+(mine?" mine":"");
+      b.setAttribute("aria-pressed",String(st.sel===a));
+      if(!canView(a))b.disabled=true;
+      b.textContent=a;const s=document.createElement("small");s.textContent=r&&r.vazio?(mine?"seu · vazio":"vazio"):mine?(r?"seu · ok":"seu apto"):(r?"lançado":"pendente");b.appendChild(s);
+      b.addEventListener("click",()=>openForm(a));box.appendChild(b);
+    });
+    $("chipsTitle").textContent=isAdmin()?"Apartamentos":"Situação dos apartamentos";
+    $("progress").textContent=st.loaded?done+" de "+st.aptos.length+" lançados · "+monthLabel(m)+(!isAdmin()&&m<monthNow()?" · mês fechado: toque no seu apto para consultar; correções só pela administração":""):"Carregando…";
+    const fe=$("formEmpty");
+    if(st.sess&&!st.sel){fe.hidden=false;$("formEmptyTxt").textContent=isAdmin()?"Toque em um apartamento para lançar ou corrigir a leitura do mês.":"Toque no apto "+st.sess.apto+(mes()<monthNow()?" para consultar o lançamento do mês.":" para lançar a leitura do mês.");}
+    else fe.hidden=true;
+  }
+
+  // ---------- formulário ----------
+  function openForm(a){
+    if(!canView(a))return;
+    st.sel=a;st.foto=null;st.fotoInteira=null;st.ocr=null;
+    const m=mes(),r=cur(a,m),p=prevReading(a,m);
+    $("formTitle").textContent="Apto "+a;$("formMeta").textContent=monthLabel(m);
+    $("leitura").value=r&&!r.vazio?fmt(r.leitura):"";
+    $("moradores").value=r&&!r.vazio?r.moradores:(p?p.moradores:1);
+    $("preview").hidden=!(r&&r.fotoId);if(r&&r.fotoId)$("previewImg").src=fotoUrl(r.fotoId,1000);
+    $("dropTitle").textContent=r&&r.fotoId?"Trocar foto do relógio":"Foto do relógio";
+    $("leituraHint").textContent=st.leituraAuto?"Preenchida pela foto. Confira e corrija se precisar.":"Digite o número que aparece no relógio.";
+    $("ocrStatus").hidden=true;$("excluir").hidden=!r;$("confirmDel").hidden=true;
+    $("fotoCam").value="";$("fotoGal").value="";
+    $("vazio").checked=!!(r&&r.vazio);aplicarVazio();
+$("form").hidden=false;updateCalc();somenteLeitura(!canLaunch(a),r);renderChips();syncBnav();
+    $("form").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  // mês fechado para o morador: mostra o lançamento, sem permitir alterar nem excluir
+  function somenteLeitura(ro,r){const f=$("form");f.classList.toggle("ro",ro);
+    ["vazio","leitura","moradores","menos","mais","btnCam","btnGal"].forEach(id=>{const el=$(id);if(el)el.disabled=ro;});
+    const drop=f.querySelector(".drop");if(drop)drop.style.display=ro?"none":"";
+    $("salvar").hidden=ro;$("cancelar").textContent=ro?"Fechar":"Cancelar";
+    if(ro){$("excluir").hidden=true;$("confirmDel").hidden=true;$("formWarn").hidden=true;
+      $("formMeta").textContent+=" · somente consulta";
+      $("leituraHint").textContent=r?"Mês fechado: só consulta. Para corrigir, fale com a administração.":"Não houve lançamento neste mês. Para corrigir, fale com a administração.";
+      if(!r)$("moradores").value="";}
+  }
+  function closeForm(){st.sel=null;$("form").hidden=true;renderChips();syncBnav();}
+  $("cancelar").addEventListener("click",closeForm);
+// apartamento vazio: esconde foto, leitura e moradores; salva só a marcação do mês
+function aplicarVazio(){const v=$("vazio").checked,f=$("form");[".photo-zone",".fields",".calc"].forEach(s=>{const el=f.querySelector(s);if(el)el.style.display=v?"none":"";});if(v)$("formWarn").hidden=true;else updateCalc();$("salvar").textContent=v?"Salvar como vazio":"Salvar leitura";}
+$("vazio").addEventListener("change",aplicarVazio);
+async function salvarVazio(){const b=$("salvar"),a=st.sel,m=mes();b.disabled=true;
+try{st.leituras=await call("salvarLeitura",st.sess.apto,st.sess.pin,{apto:a,mes:m,vazio:true});toast("Apto "+a+" marcado como vazio em "+monthLabel(m)+".");closeForm();render();}
+catch(err){toast(errMsg(err));}finally{b.disabled=false;}}
+  $("menos").addEventListener("click",()=>$("moradores").value=Math.max(0,(+$("moradores").value||0)-1));
+  $("mais").addEventListener("click",()=>$("moradores").value=Math.min(20,(+$("moradores").value||0)+1));
+  $("leitura").addEventListener("input",updateCalc);
+
+  function updateCalc(){
+    if(!st.sel)return;
+    const p=prevReading(st.sel,mes()),v=parseNum($("leitura").value),w=$("formWarn");
+    $("cAnt").textContent=p?fmt(p.leitura)+" ("+p.mes.slice(5)+"/"+p.mes.slice(2,4)+")":"sem histórico";
+    $("cAtual").textContent=fmt(v);w.hidden=true;
+    if(p&&v!=null){const c=v-p.leitura;$("cCons").textContent=fmt(c)+" m³";
+      if(c<-0.0005){w.className="status bad";w.textContent="A leitura está menor que a do mês anterior ("+fmt(p.leitura)+" m³). Verifique a foto e os números.";w.hidden=false;}
+      else if(Math.abs(c)<=0.0005){w.className="status warn";w.textContent="A leitura é igual à do mês anterior: não houve consumo de gás no período?";w.hidden=false;}
+      else if(c>60){w.className="status warn";w.textContent="Consumo bem acima do comum. Confira se a vírgula está no lugar certo.";w.hidden=false;}
+    }else $("cCons").textContent="—";
+  }
+
+  // ---------- foto ----------
+  function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function abrirCamera(){const id=st.fotoAlvo==="agua"?"aguaFotoCam":"fotoCam";$(id).value="";$(id).click();}
+function mostrarGuia(alvo){st.fotoAlvo=alvo;$("guiaTit").textContent=alvo==="agua"?"Como fotografar o hidrômetro":"Como fotografar o relógio";if(lsGet("gas-guia")==="nao")abrirCamera();else{$("guiaNao").checked=false;$("guia").hidden=false;}}
+  $("btnCam").addEventListener("click",()=>mostrarGuia("gas"));
+  $("guiaOk").addEventListener("click",()=>{if($("guiaNao").checked)lsSet("gas-guia","nao");$("guia").hidden=true;abrirCamera();});
+  $("guiaCancel").addEventListener("click",()=>{$("guia").hidden=true;});
+  $("btnGal").addEventListener("click",()=>{$("fotoGal").value="";$("fotoGal").click();});
+  ["fotoCam","fotoGal"].forEach(id=>$(id).addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)handleFile(f);}));
+
+  function carregarImagem(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
+  function reduzir(img,max,q){let w=img.naturalWidth,h=img.naturalHeight;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+    const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);return c.toDataURL("image/jpeg",q);}
+
+  async function handleFile(f){
+    let img;
+    try{img=await carregarImagem(f);}catch(e){toast("Não consegui abrir essa imagem. Tente outra foto.");return;}
+    const dataUrl=await recortar(img);
+    URL.revokeObjectURL(img.src);
+    if(!dataUrl)return;   // cancelou
+    st.foto=dataUrl.split(",")[1];
+    st.fotoInteira=cr.inteira?cr.inteira.split(",")[1]:null;cr.inteira=null;   // vai junto só para a leitura, não é salva
+    $("previewImg").src=dataUrl;$("preview").hidden=false;$("dropTitle").textContent="Trocar foto do relógio";
+    if(st.leituraAuto)readMeter();
+  }
+
+  // ---------- recorte: moldura fixa, a foto se move por baixo ----------
+  const CROP_ASP=2.5, CROP_OUT_W=1200;
+  const cr={img:null,rot:0,tilt:0,s:1,sMin:1,tx:0,ty:0,W:0,H:0,fx:0,fy:0,fw:0,fh:0,dpr:1,ptrs:new Map(),pinch:null,resolve:null};
+  function recortar(img){
+    return new Promise(res=>{
+      cr.img=img;cr.rot=0;cr.tilt=0;cr.resolve=res;
+      $("cropTilt").value=0;$("crop").hidden=false;
+      requestAnimationFrame(()=>{medirCrop();encaixar();desenhar();});
+    });
+  }
+  function fecharCrop(v){$("crop").hidden=true;const r=cr.resolve;cr.resolve=null;cr.img=null;cr.ptrs.clear();if(r)r(v);}
+  function medirCrop(){
+    const st0=$("cropStage"),cv=$("cropCanvas");cr.dpr=Math.min(2,window.devicePixelRatio||1);
+    cr.W=st0.clientWidth;cr.H=st0.clientHeight;cv.width=Math.round(cr.W*cr.dpr);cv.height=Math.round(cr.H*cr.dpr);
+    cr.fw=Math.min(cr.W*0.92,(cr.H*0.8)*CROP_ASP);cr.fh=cr.fw/CROP_ASP;cr.fx=(cr.W-cr.fw)/2;cr.fy=(cr.H-cr.fh)/2;
+  }
+  function dimsGiradas(){const r=cr.rot%180!==0;return {w:r?cr.img.naturalHeight:cr.img.naturalWidth,h:r?cr.img.naturalWidth:cr.img.naturalHeight};}
+  function encaixar(){   // começa mostrando a foto inteira; o zoom vai até 8x a largura da moldura
+    const d=dimsGiradas();cr.sMin=Math.min(cr.W/d.w,cr.H/d.h);cr.s=cr.sMin;cr.tx=0;cr.ty=0;$("cropZoom").value=0;
+  }
+  function sMax(){const d=dimsGiradas();return Math.max(cr.sMin*1.01,(cr.fw/d.w)*8);}
+  function zoomDeSlider(v){return cr.sMin*Math.pow(sMax()/cr.sMin,v/100);}
+  function sliderDeZoom(s){return Math.round(100*Math.log(s/cr.sMin)/Math.log(sMax()/cr.sMin));}
+  function aplicarTransform(ctx,k,ox,oy){   // k: escala de saída; ox,oy: canto da área desenhada em coords do palco
+    ctx.setTransform(k,0,0,k,-ox*k,-oy*k);
+    ctx.translate(cr.W/2+cr.tx,cr.H/2+cr.ty);
+    ctx.rotate((cr.rot+cr.tilt)*Math.PI/180);
+    ctx.scale(cr.s,cr.s);
+    ctx.drawImage(cr.img,-cr.img.naturalWidth/2,-cr.img.naturalHeight/2);
+  }
+  function desenhar(){
+    if(!cr.img)return;
+    const cv=$("cropCanvas"),ctx=cv.getContext("2d");
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,cv.width,cv.height);
+    aplicarTransform(ctx,cr.dpr,0,0);
+    ctx.setTransform(cr.dpr,0,0,cr.dpr,0,0);
+    // escurece fora da moldura
+    ctx.fillStyle="rgba(0,0,0,.6)";ctx.beginPath();ctx.rect(0,0,cr.W,cr.H);ctx.rect(cr.fx,cr.fy,cr.fw,cr.fh);ctx.fill("evenodd");
+    // moldura e faixa dos números
+    const by=cr.fy+cr.fh*0.32,bh=cr.fh*0.36;
+    ctx.fillStyle="rgba(226,164,0,.12)";ctx.fillRect(cr.fx,by,cr.fw,bh);
+    ctx.strokeStyle="#e2a400";ctx.lineWidth=2;ctx.setLineDash([]);ctx.strokeRect(cr.fx,cr.fy,cr.fw,cr.fh);
+    ctx.setLineDash([8,6]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cr.fx,by);ctx.lineTo(cr.fx+cr.fw,by);ctx.moveTo(cr.fx,by+bh);ctx.lineTo(cr.fx+cr.fw,by+bh);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#e2a400";ctx.font="600 12px system-ui,sans-serif";ctx.textBaseline="bottom";ctx.fillText("números do contador nesta faixa",cr.fx+6,by-3);
+  }
+  function exportar(){
+    const k=CROP_OUT_W/cr.fw,c=document.createElement("canvas");c.width=CROP_OUT_W;c.height=Math.round(cr.fh*k);
+    const ctx=c.getContext("2d");ctx.fillStyle="#000";ctx.fillRect(0,0,c.width,c.height);
+    ctx.imageSmoothingQuality="high";aplicarTransform(ctx,k,cr.fx,cr.fy);
+    return c.toDataURL("image/jpeg",0.85);
+  }
+  function zoomEm(ns,px,py){   // mantém fixo o ponto (px,py) do palco
+    ns=Math.max(cr.sMin,Math.min(sMax(),ns));const f=ns/cr.s,cx=cr.W/2+cr.tx,cy=cr.H/2+cr.ty;
+    cr.tx=px+(cx-px)*f-cr.W/2;cr.ty=py+(cy-py)*f-cr.H/2;cr.s=ns;$("cropZoom").value=sliderDeZoom(ns);desenhar();
+  }
+  const stageEl=$("cropStage");
+  function ptLocal(e){const r=stageEl.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  stageEl.addEventListener("pointerdown",e=>{stageEl.setPointerCapture(e.pointerId);cr.ptrs.set(e.pointerId,ptLocal(e));
+    if(cr.ptrs.size===2){const [a,b]=[...cr.ptrs.values()];cr.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:cr.s};}});
+  stageEl.addEventListener("pointermove",e=>{if(!cr.ptrs.has(e.pointerId))return;const p=ptLocal(e),prev=cr.ptrs.get(e.pointerId);cr.ptrs.set(e.pointerId,p);
+    if(cr.ptrs.size===1){cr.tx+=p.x-prev.x;cr.ty+=p.y-prev.y;desenhar();}
+    else if(cr.ptrs.size===2&&cr.pinch){const [a,b]=[...cr.ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cr.tx+=(p.x-prev.x)/2;cr.ty+=(p.y-prev.y)/2;zoomEm(cr.pinch.s*d/cr.pinch.d,mx,my);}});
+  ["pointerup","pointercancel","pointerleave"].forEach(t=>stageEl.addEventListener(t,e=>{cr.ptrs.delete(e.pointerId);if(cr.ptrs.size<2)cr.pinch=null;}));
+  stageEl.addEventListener("wheel",e=>{e.preventDefault();const p=ptLocal(e);zoomEm(cr.s*Math.exp(-e.deltaY*0.0015),p.x,p.y);},{passive:false});
+  stageEl.addEventListener("dblclick",e=>{const p=ptLocal(e);zoomEm(cr.s*1.8,p.x,p.y);});
+  $("cropZoom").addEventListener("input",e=>zoomEm(zoomDeSlider(+e.target.value),cr.fx+cr.fw/2,cr.fy+cr.fh/2));
+  $("cropTilt").addEventListener("input",e=>{cr.tilt=+e.target.value;desenhar();});
+  $("cropRot").addEventListener("click",()=>{cr.rot=(cr.rot+90)%360;encaixar();desenhar();});
+  $("cropOk").addEventListener("click",()=>{cr.inteira=reduzir(cr.img,1000,0.8);fecharCrop(exportar());});
+  $("cropAll").addEventListener("click",()=>{cr.inteira=null;fecharCrop(reduzir(cr.img,1200,0.82));});
+  $("cropCancel").addEventListener("click",()=>fecharCrop(null));
+  window.addEventListener("resize",()=>{if(!cr.img)return;const ow=cr.W;medirCrop();if(ow){const f=cr.W/ow;cr.tx*=f;cr.ty*=f;cr.s*=f;cr.sMin*=f;}desenhar();});
+
+  function setOcr(kind,node){const s=$("ocrStatus");s.className="status"+(kind?" "+kind:"");s.innerHTML="";if(typeof node==="string")s.textContent=node;else s.appendChild(node);s.hidden=false;}
+
+  function aguardando(msg){const sp=document.createElement("span");sp.className="row";sp.innerHTML='<span class="spin"></span>';sp.appendChild(document.createTextNode(msg));setOcr("",sp);}
+  function falhaLeitura(msg){const w=document.createElement("span");w.className="row";w.appendChild(document.createTextNode(msg+" "));
+    const b=document.createElement("button");b.type="button";b.className="btn ghost sm";b.textContent="Tentar de novo";b.addEventListener("click",()=>readMeter());w.appendChild(b);setOcr("warn",w);}
+  async function readMeter(tentativa){
+    tentativa=tentativa||0;const foto=st.foto;
+    aguardando(tentativa?"O serviço de leitura está ocupado. Tentando de novo…":"Lendo os números do relógio…");
+    try{
+      const ant=prevReading(st.sel,mes());
+      const r=await call("lerFoto",st.sess.apto||st.sel,st.sess.pin,foto,{anterior:ant?ant.leitura:null,inteira:st.fotoInteira||null});
+      if(foto!==st.foto)return;   // trocaram a foto enquanto lia
+      if(r.erro==="sem_chave"){setOcr("warn","Leitura automática desligada. Digite o número do relógio.");return;}
+      if(r.erro==="api"&&!tentativa){await new Promise(ok=>setTimeout(ok,3000));if(foto===st.foto)readMeter(1);return;}
+      if(r.erro){falhaLeitura("Não consegui ler a foto agora. Digite o número ou tente de novo em instantes.");return;}
+      st.ocr=r;
+      const v=typeof r.leitura==="number"?r.leitura:parseNum((r.inteiros||"")+(r.decimais?","+r.decimais:""));
+      if(v==null){setOcr("bad",r.observacao||"Não consegui ler o relógio. Tire outra foto mais de perto ou digite o número.");return;}
+      $("leitura").value=fmt(v,(r.decimais||"").length||3);updateCalc();
+      const wrap=document.createElement("span");wrap.className="row";
+      const dial=document.createElement("span");dial.className="dial";
+      (r.inteiros||String(Math.floor(v))).split("").forEach(d=>{const b=document.createElement("b");b.textContent=d;dial.appendChild(b);});
+      (r.decimais||"").split("").forEach(d=>{const b=document.createElement("b");b.className="red";b.textContent=d;dial.appendChild(b);});
+      const u=document.createElement("span");u.className="unit";u.textContent="m³";dial.appendChild(u);
+      const t=document.createElement("span");
+      t.textContent=(r.confianca==="alta"?"Leitura com boa confiança.":r.confianca==="media"?"Confira os números antes de salvar.":"Pouca confiança: confira com atenção.")+(r.observacao?" "+r.observacao:"");
+      wrap.append(dial,t);setOcr(r.confianca==="alta"?"ok":"warn",wrap);
+    }catch(err){falhaLeitura(errMsg(err));}
+  }
+
+  // ---------- salvar / excluir ----------
+  // salvar: primeiro mostra a conferência (foto + leitura + moradores); só grava depois do "Está certo"
+  $("form").addEventListener("submit",e=>{
+    e.preventDefault();if(!st.sel||!st.sess||!canLaunch(st.sel))return;
+    if($("vazio").checked){salvarVazio();return;}
+    const v=parseNum($("leitura").value),mor=parseInt($("moradores").value,10);
+    if(v==null||v<0){toast("Informe a leitura do relógio.");$("leitura").focus();return;}
+    if(!(mor>=0)){toast("Informe o número de moradores.");return;}
+    abrirConferencia(v,mor);
+  });
+  function abrirConferencia(v,mor){
+    const m=mes(),p=prevReading(st.sel,m),temFoto=!$("preview").hidden&&$("previewImg").src;
+    $("confQuem").textContent="Apto "+st.sel+" · "+monthLabel(m);
+    $("confFoto").hidden=!temFoto;$("confSemFoto").hidden=!!temFoto;if(temFoto)$("confFoto").src=$("previewImg").src;
+    $("confLeit").textContent=fmt(v)+" m³";
+    $("confMor").textContent=String(mor);
+    const cons=p?v-p.leitura:null;$("confCons").textContent=cons!=null?fmt(cons)+" m³":"—";
+    const al=[];
+    if(!temFoto)al.push("Lançamento sem foto: confira o número com cuidado.");
+    let botao="Está certo, salvar";
+    if(cons!=null&&cons<-0.0005){al.push("Atenção: a leitura atual ("+fmt(v)+" m³) está MENOR que a do mês anterior ("+fmt(p.leitura)+" m³), o que não deveria acontecer. Verifique a foto e o número antes de salvar.");botao="Verifiquei, salvar assim";}
+    else if(cons!=null&&Math.abs(cons)<=0.0005){al.push("A leitura é igual à do mês anterior ("+fmt(p.leitura)+" m³). Realmente não houve consumo de gás no período?");botao="Sim, sem consumo, salvar";}
+    else if(cons!=null&&cons>60)al.push("Consumo bem acima do comum. Confira se a vírgula está no lugar certo.");
+    if(st.ocr&&typeof st.ocr.leitura==="number"&&Math.abs(st.ocr.leitura-v)>0.0005)al.push("A leitura automática da foto foi "+fmt(st.ocr.leitura)+" m³ e o número foi alterado à mão.");
+    if(mor===0)al.push("Moradores = 0. Confirme se o apartamento ficou vazio no mês.");
+    $("confAlerta").hidden=!al.length;$("confAlerta").textContent=al.join(" ");$("confOk").textContent=botao;st.confBotao=botao;
+    st.pendente={v,mor};
+    $("confere").hidden=false;$("confOk").focus();
+  }
+  $("confVolta").addEventListener("click",()=>{$("confere").hidden=true;st.pendente=null;$("leitura").focus();});
+  $("confOk").addEventListener("click",async()=>{
+    const pd=st.pendente;if(!pd||!st.sel)return;
+    $("confOk").disabled=true;$("confOk").textContent="Salvando…";
+    try{
+      st.leituras=await call("salvarLeitura",st.sess.apto,st.sess.pin,{
+        apto:st.sel,mes:mes(),leitura:pd.v,moradores:pd.mor,fotoBase64:st.foto||null,
+        confianca:st.ocr&&st.ocr.confianca||null,leituraFoto:st.ocr&&typeof st.ocr.leitura==="number"?st.ocr.leitura:null});
+      $("confere").hidden=true;st.pendente=null;
+      toast("Leitura do apto "+st.sel+" salva.");closeForm();render();
+    }catch(err){toast(errMsg(err));}
+    finally{$("confOk").disabled=false;$("confOk").textContent=st.confBotao||"Está certo, salvar";}
+  });
+  $("excluir").addEventListener("click",()=>$("confirmDel").hidden=false);
+  $("delNao").addEventListener("click",()=>$("confirmDel").hidden=true);
+  $("delSim").addEventListener("click",async()=>{
+    try{st.leituras=await call("excluirLeitura",st.sess.apto,st.sess.pin,st.sel,mes());toast("Lançamento excluído.");closeForm();render();}
+    catch(err){toast(errMsg(err));}
+  });
+
+  // ---------- relatório ----------
+  function rows(m){return st.aptos.map(a=>{const r=cur(a,m),p=prevReading(a,m),cons=r&&!r.vazio&&p?r.leitura-p.leitura:null;
+    return {apto:a,r,p,cons,valor:cons!=null&&st.preco?cons*st.preco:null};});}
+  function renderReport(){
+    const m=mes(),rs=rows(m),hasPreco=!!st.preco;
+    $("repTitle").textContent="Relatório de "+monthLabel(m);
+    const done=rs.filter(x=>x.r).length,vaz=rs.filter(x=>x.r&&x.r.vazio).length,cons=rs.reduce((s,x)=>s+(x.cons>0?x.cons:0),0),mor=rs.reduce((s,x)=>s+(x.r?x.r.moradores||0:0),0);
+    const stats=[["Lançados",done+" / "+rs.length+(vaz?" ("+vaz+(vaz===1?" vazio)":" vazios)"):"")],["Consumo total",fmt(cons)+" m³"],["Moradores",String(mor)],["Média por morador",mor?fmt(cons/mor)+" m³":"—"]];
+    if(hasPreco)stats.push(["Valor total","R$ "+fmtBRL(cons*st.preco)]);
+    $("summary").innerHTML="";stats.forEach(s=>{const d=document.createElement("div");d.className="stat";d.innerHTML='<div class="k"></div><div class="v"></div>';d.firstChild.textContent=s[0];d.lastChild.textContent=s[1];$("summary").appendChild(d);});
+    $("thValor").hidden=!hasPreco;
+    const tb=$("repBody");tb.innerHTML="";
+    rs.forEach(x=>{
+      const tr=document.createElement("tr");
+      const td=(v,cls)=>{const c=document.createElement("td");if(cls)c.className=cls;if(v instanceof Node)c.appendChild(v);else c.textContent=v;tr.appendChild(c);};
+      const temGraf=podeVerGrafico(x.apto)&&serieConsumo(x.apto,mes(),12).some(d=>d.cons!==null&&d.cons>=0);
+      if(temGraf){const b=document.createElement("button");b.type="button";b.className="aptlink";b.textContent=x.apto;b.title="Ver gráfico de consumo do apto "+x.apto;b.addEventListener("click",()=>abrirGrafico(x.apto));td(b);}else{const s=document.createElement("span");s.className="aptlink aptoff";s.textContent=x.apto;if(podeVerGrafico(x.apto))s.title="Ainda não há leituras suficientes para o gráfico";td(s);}
+      const pill=document.createElement("span");
+      if(!x.r){pill.className="pill pend";pill.textContent="pendente";}
+else if(x.r.vazio){pill.className="pill vazio";pill.textContent="vazio";}
+      else if(x.cons!=null&&x.cons<0){pill.className="pill bad";pill.textContent="conferir";}
+      else{pill.className="pill ok";pill.textContent="lançado";}
+      td(pill);td(x.p?fmt(x.p.leitura):"—","num");td(x.r?fmt(x.r.leitura):"—","num");td(x.cons!=null?fmt(x.cons):"—","num");td(x.r?String(x.r.moradores):"—","num");
+      if(hasPreco)td(x.valor!=null?fmtBRL(x.valor):"—","num");
+      if(x.r&&x.r.fotoId){const im=document.createElement("img");im.className="thumb";im.src=fotoUrl(x.r.fotoId,200);im.alt="Foto apto "+x.apto;im.loading="lazy";
+        im.addEventListener("click",()=>{$("lightImg").src=fotoUrl(x.r.fotoId,1400);$("lightbox").hidden=false;});td(im);}else td("—");
+      td(x.r&&x.r.atualizadoEm?new Date(x.r.atualizadoEm).toLocaleDateString("pt-BR"):"—");
+      tb.appendChild(tr);
+    });
+    const ft=$("repFoot");ft.innerHTML="";const tr=document.createElement("tr");
+    const cells=["Total","","","",fmt(cons),String(mor)];if(hasPreco)cells.push(fmtBRL(cons*st.preco));cells.push("","");
+    cells.forEach((c,i)=>{const d=document.createElement("td");d.textContent=c;if(i>=2&&i<(hasPreco?7:6))d.className="num";tr.appendChild(d);});ft.appendChild(tr);
+    renderRepNovo(rs,cons,mor);
+  }
+  // ---------- relatório no formato novo (cartões + lista) ----------
+  function renderRepNovo(rs,cons,mor){
+    const c=$("repCards");c.innerHTML='<div class="repcard dark"><span class="k">Consumo do mês</span><span class="v"></span><span class="u">m³</span></div><div class="repcard"><span class="k">Moradores</span><span class="v"></span><span class="u">no prédio</span></div>';
+    const v=c.querySelectorAll(".v");v[0].textContent=fmt(cons);v[1].textContent=String(mor);
+    const L=$("repList");L.innerHTML="";
+    rs.forEach(x=>{
+      const sit=situacao(x),cor=sit==="lançado"?"var(--ok)":sit==="conferir"?"var(--bad)":sit==="pendente"?"var(--warn)":"var(--muted)";
+      const b=document.createElement("button");b.type="button";b.className="reprow";
+      const dot=document.createElement("span");dot.className="dot";dot.style.background=cor;
+      const ap=document.createElement("span");ap.className="ap";ap.textContent="Apto "+x.apto;
+      const ln=document.createElement("span");ln.className="ln";ln.textContent=!x.r?"pendente":x.r.vazio?"apartamento vazio":(x.p?fmt(x.p.leitura):"—")+" → "+fmt(x.r.leitura);
+      const cs=document.createElement("span");cs.className="cs";cs.style.color=sit==="lançado"?"var(--ok)":cor;cs.textContent=x.cons!=null?fmt(x.cons):"—";
+      b.append(dot,ap,ln,cs);
+      const temGraf=podeVerGrafico(x.apto)&&serieConsumo(x.apto,mes(),12).some(d=>d.cons!==null&&d.cons>=0);
+      if(temGraf)b.addEventListener("click",()=>abrirGrafico(x.apto));
+      else if(x.r&&x.r.fotoId)b.addEventListener("click",()=>{$("lightImg").src=fotoUrl(x.r.fotoId,1400);$("lightbox").hidden=false;});
+      else{b.disabled=true;b.style.cursor="default";}
+      L.appendChild(b);
+    });
+  }
+  // ---------- barra de navegação inferior ----------
+  function bnavAtual(){if(st.tab==="lancar")return st.sel?"lancar":"gas";if(st.tab==="relatorio"||st.tab==="mural")return st.tab;return "mais";}
+  function syncBnav(){const a=bnavAtual();document.querySelectorAll(".bnav button").forEach(b=>{if(b.dataset.go===a)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});}
+  document.querySelectorAll(".bnav button").forEach(b=>b.addEventListener("click",()=>{
+    const g=b.dataset.go;
+    if(g==="gas"){if(st.sel)closeForm();setTab("lancar");window.scrollTo(0,0);}
+    else if(g==="lancar"){
+      setTab("lancar");
+      if(!st.sess){const f=$("login");if(f&&!f.hidden)f.scrollIntoView({block:"start"});toast("Entre com o PIN do apartamento para lançar.");}
+      else if(st.sel){$("form").scrollIntoView({block:"start"});}
+      else if(!isAdmin()&&st.sess.apto){openForm(st.sess.apto);setTimeout(()=>$("form").scrollIntoView({block:"start"}),60);}
+      else{window.scrollTo(0,0);toast("Toque no apartamento que vai lançar.");}
+      syncBnav();
+    }
+    else{setTab(g);window.scrollTo(0,0);}
+  }));
+  function renderMais(){
+    $("maisWho").textContent=!st.sess?"Ninguém (faça o login na aba Gás)":isDev()?"Desenvolvedor":isAdmin()?"Administração":"Apto "+st.sess.apto;
+    $("maisSair").hidden=!st.sess;
+    const L=$("maisList");L.innerHTML="";let n=0;
+    ["tab-agua","tab-rateio","tab-ajustes","tab-notificacoes"].forEach(id=>{const t=$(id);if(!t||t.hidden)return;n++;
+      const b=document.createElement("button");b.type="button";b.innerHTML='<span></span><span aria-hidden="true" style="color:var(--muted)">›</span>';b.firstChild.textContent=t.textContent;
+      b.addEventListener("click",()=>{setTab(t.dataset.tab);window.scrollTo(0,0);});L.appendChild(b);});
+    $("maisAdm").hidden=!n;
+  }
+  $("maisSair").addEventListener("click",()=>$("sair").click());
+  $("lightbox").addEventListener("click",()=>$("lightbox").hidden=true);
+
+  // ---------- gráfico de consumo mensal (barras) ----------
+  // Morador logado: só o próprio apto. Administrador: qualquer apto (com seletor).
+  function podeVerGrafico(a){return !!st.sess&&(isAdmin()||st.sess.apto===a);}
+  function somaMes(m,k){const p=m.split("-");const d=new Date(+p[0],+p[1]-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+  function serieConsumo(a,fim,n){
+    const meses=[];for(let k=n-1;k>=0;k--)meses.push(somaMes(fim,-k));
+    return meses.map(mm=>{const r=cur(a,mm),p=prevReading(a,mm);
+      return {mes:mm,cons:(r&&!r.vazio&&p&&isFinite(r.leitura))?r.leitura-p.leitura:null,lancado:!!r,mor:(r&&r.moradores!==""&&r.moradores!=null&&isFinite(+r.moradores))?+r.moradores:null};});
+  }
+  let grafAtual=null,grafRz=null;
+  function abrirGrafico(a){
+    if(!podeVerGrafico(a))return;
+    const adm=isAdmin();$("chartPickWrap").hidden=!adm;
+    if(adm){const s=$("chartPick");s.innerHTML="";st.aptos.forEach((ap,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=ap;if(ap===a)o.selected=true;s.appendChild(o);});}
+    $("chartBox").hidden=false;desenharGrafico(a);
+  }
+  function fecharGrafico(){$("chartBox").hidden=true;}
+  function desenharGrafico(a){
+    grafAtual=a;
+    const fim=mes(),dados=serieConsumo(a,fim,12);
+    $("chartTitle").textContent="Consumo de gás · Apto "+a;
+    const ok=dados.filter(d=>d.cons!==null&&d.cons>=0);
+    const maxV=ok.reduce((s,d)=>Math.max(s,d.cons),0);
+    const passo=(()=>{const bruto=(maxV||1)/4,e=Math.pow(10,Math.floor(Math.log10(bruto))),f=bruto/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e;})();
+    const topo=passo*4;
+    const cw=$("chartSvg").clientWidth||640,nar=cw<520; // celular: desenha na largura real da tela, sem barra de rolagem
+    const W=nar?Math.max(260,Math.round(cw)):640,H=nar?262:300,pl=nar?40:50,pr=nar?4:8,pt=22,pb=nar?60:64,pw=W-pl-pr,ph=H-pt-pb,slot=pw/dados.length,bw=Math.min(34,slot*(nar?.7:.62));
+    const fs=nar?10:11,fv=v=>nar?fmt(v,maxV>=10?1:2):fmt(v),MESES_ABR=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+    const fy=v=>nar?fmt(v,passo>=1&&Number.isInteger(passo)?0:(passo>=1?1:2)):fmt(v);
+    const y=val=>pt+ph-(val/topo)*ph;
+    let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Consumo mensal de gás do apartamento '+a+', em metros cúbicos">';
+    for(let i=0;i<=4;i++){const val=passo*i,yy=y(val);
+      svg+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)" stroke-width="1"/>';
+      svg+='<text x="'+(pl-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="'+fs+'" fill="var(--muted)">'+fy(val)+'</text>';}
+    svg+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(H-30)+'" y2="'+(H-30)+'" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/>';
+    svg+='<text x="'+(pl-6)+'" y="'+(H-12)+'" text-anchor="end" font-size="'+(nar?9:10)+'" fill="var(--muted)">pessoas</text>';
+    dados.forEach((d,i)=>{const cx=pl+slot*i+slot/2,atual=d.mes===fim;
+      svg+='<text x="'+cx+'" y="'+(pt+ph+18)+'" text-anchor="middle" font-size="'+fs+'" fill="'+(atual?'var(--fg)':'var(--muted)')+'" font-weight="'+(atual?'700':'400')+'">'+(nar?MESES_ABR[+d.mes.slice(5)-1]:mesCurto(d.mes))+'</text>';
+      svg+='<text x="'+cx+'" y="'+(H-12)+'" text-anchor="middle" font-size="12" font-weight="600" fill="'+(d.mor!==null?'var(--fg)':'var(--muted)')+'"><title>'+monthLabel(d.mes)+': '+(d.mor!==null?d.mor+(d.mor===1?' pessoa':' pessoas'):'sem lançamento')+'</title>'+(d.mor!==null?d.mor:'—')+'</text>';
+      if(d.cons===null){svg+='<text x="'+cx+'" y="'+(pt+ph-6)+'" text-anchor="middle" font-size="12" fill="var(--muted)">—</text>';return;}
+      if(d.cons<0){svg+='<text x="'+cx+'" y="'+(pt+ph-6)+'" text-anchor="middle" font-size="10" fill="var(--bad)"><title>conferir leitura</title>'+(nar?'⚠':'conferir')+'</text>';return;}
+      const yy=y(d.cons),h=Math.max(pt+ph-yy,d.cons>0?2:0);
+      svg+='<rect x="'+(cx-bw/2)+'" y="'+(pt+ph-h)+'" width="'+bw+'" height="'+h+'" rx="4" fill="var(--accent)" opacity="'+(atual?'1':'.72')+'"><title>'+monthLabel(d.mes)+': '+fmt(d.cons)+' m³</title></rect>';
+      svg+='<text x="'+cx+'" y="'+(pt+ph-h-6)+'" text-anchor="middle" font-size="'+fs+'" fill="var(--fg)">'+fv(d.cons)+'</text>';
+    });
+    svg+='</svg>';
+    $("chartSvg").innerHTML=svg;
+    const media=ok.length?ok.reduce((s,d)=>s+d.cons,0)/ok.length:null;
+    const ultimo=dados[dados.length-1];
+    const stats=[["Mês atual",ultimo.cons!==null&&ultimo.cons>=0?fmt(ultimo.cons)+" m³":"—"],["Média mensal",media!==null?fmt(media)+" m³":"—"],["Maior consumo",ok.length?fmt(maxV)+" m³":"—"]];
+    $("chartStats").innerHTML="";stats.forEach(s=>{const d=document.createElement("div");d.textContent=s[0];const b=document.createElement("b");b.textContent=s[1];d.appendChild(b);$("chartStats").appendChild(d);});
+    $("chartNote").textContent=ok.length?"Últimos 12 meses até "+monthLabel(fim)+", em m³. Consumo = leitura do mês − leitura anterior. “—” = sem leitura. Embaixo: nº de pessoas no apartamento em cada mês.":"Ainda não há duas leituras seguidas para calcular o consumo deste apartamento.";
+  }
+  $("chartClose").addEventListener("click",fecharGrafico);
+  window.addEventListener("resize",()=>{if($("chartBox").hidden||!grafAtual)return;clearTimeout(grafRz);grafRz=setTimeout(()=>desenharGrafico(grafAtual),150);});
+  $("chartBox").addEventListener("click",e=>{if(e.target===$("chartBox"))fecharGrafico();});
+  $("chartPick").addEventListener("change",e=>{const a=st.aptos[+e.target.value];if(a!==undefined&&podeVerGrafico(a))desenharGrafico(a);});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chartBox").hidden)fecharGrafico();});
+
+  function situacao(x){return !x.r?"pendente":x.r.vazio?"vazio":(x.cons!=null&&x.cons<0)?"conferir":"lançado";}
+function csvCell(v){v=v==null?"":String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+  function csv(ms){
+    const hasPreco=!!st.preco,head=["Mês","Apto","Situação","Leitura anterior (m³)","Leitura atual (m³)","Consumo (m³)","Moradores"];if(hasPreco)head.push("Valor (R$)");
+    const L=[head.join(";")];
+    ms.forEach(m=>rows(m).forEach(x=>{const r=[m,x.apto,situacao(x),x.p?fmt(x.p.leitura):"",x.r&&!x.r.vazio?fmt(x.r.leitura):"",x.cons!=null?fmt(x.cons):"",x.r?x.r.moradores:""];if(hasPreco)r.push(x.valor!=null?fmtBRL(x.valor):"");L.push(r.map(csvCell).join(";"));}));
+    return "﻿"+L.join("\r\n");
+  }
+  function baixar(nome,ms){
+    const url=URL.createObjectURL(new Blob([csv(ms)],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }
+  $("csvMes").addEventListener("click",()=>baixar("leitura-gas-"+mes()+".csv",[mes()]));
+function baixarPDF_(nome,base64){
+  const bin=atob(base64);const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const a=document.createElement("a");a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+$("pdfMes").addEventListener("click",async()=>{
+  const btn=$("pdfMes"),txt=btn.textContent;btn.disabled=true;btn.textContent="Gerando PDF…";
+  try{
+    const r=await call("gerarRelatorioPDF",st.sess.pin,mes());
+    baixarPDF_(r.nome,r.base64);
+  }catch(err){toast(errMsg(err));}
+  finally{btn.disabled=false;btn.textContent=txt;}
+});
+  $("csvTudo").addEventListener("click",()=>{const ms=[...new Set(st.leituras.map(r=>r.mes))].sort();if(!ms.length){toast("Ainda não há leituras lançadas.");return;}baixar("leitura-gas-historico.csv",ms);});
+
+  // ---------- ajustes ----------
+  // st.admin é a única fonte da lista; os campos escrevem nela. Enquanto houver alteração não salva, o que vem do servidor não substitui o que está na tela.
+  function setAdmin(a){a.aptos.forEach(x=>x.de=x.apto);st.admin=a;st.adminDirty=false;}
+  function sujo(){st.adminDirty=true;}
+  async function loadAdmin(){
+    if(!isAdmin())return;
+    try{const a=await call("adminObter",st.sess.pin);if(st.admin&&st.adminDirty)return;setAdmin(a);renderAdmin(true);}catch(err){toast(errMsg(err));}
+  }
+  function renderAdmin(full){
+    const a=st.admin;if(!a)return;
+    if(full){$("cfgNome").value=a.nome||"";$("cfgPreco").value=a.preco?fmtBRL(a.preco):"";renderLembrete(a.lembrete||{});}
+    $("abrirPlanilha").href=a.planilha;
+    const box=$("aptoList");box.innerHTML="";
+    a.aptos.forEach((x,i)=>{
+      const it=document.createElement("div");it.className="it";
+      const l=document.createElement("div");l.className="row";
+      const ap=document.createElement("input");ap.type="text";ap.value=x.apto;ap.style.width="6em";ap.className="mono";ap.setAttribute("aria-label","Número do apto "+(x.de||x.apto));
+      ap.addEventListener("input",()=>{x.apto=ap.value.trim();sujo();});
+      const pin=document.createElement("input");pin.type="text";pin.inputMode="numeric";pin.value=x.pin;pin.style.width="7em";pin.className="mono";pin.setAttribute("aria-label","PIN do apto "+(x.de||x.apto));
+      pin.addEventListener("input",()=>{x.pin=pin.value.trim();sujo();});
+      l.append(ap,pin);
+      const act=document.createElement("div");act.className="row";
+      const novo=document.createElement("button");novo.type="button";novo.className="btn ghost sm";novo.textContent="Novo PIN";
+      novo.addEventListener("click",async()=>{
+        if(!x.de){toast("Salve os ajustes antes de gerar um PIN para este apto.");return;}
+        try{const r=await call("adminNovoPin",st.sess.pin,x.de);const y=r.aptos.find(z=>z.apto===x.de);if(y){x.pin=y.pin;pin.value=y.pin;}toast("Novo PIN gerado para o apto "+x.de+".");}
+        catch(err){toast(errMsg(err));}});
+      const rm=document.createElement("button");rm.type="button";rm.className="btn ghost sm";rm.textContent="Remover";
+      rm.addEventListener("click",()=>{a.aptos.splice(i,1);sujo();renderAdmin();toast("Toque em Salvar ajustes para confirmar.");});
+      act.append(novo,rm);it.append(l,act);box.appendChild(it);
+    });
+  }
+  ["cfgNome","cfgPreco"].forEach(id=>$(id).addEventListener("input",sujo));
+  ["lemAtivo","lemDia","lemHora","lemTitulo","lemMensagem"].forEach(id=>$(id).addEventListener(/^lem(Titulo|Mensagem)$/.test(id)?"input":"change",()=>{st.lemDirty=true;previaLembrete();}));
+  (function(){const d=$("lemDia"),hh=$("lemHora");
+    for(let i=1;i<=28;i++){const o=document.createElement("option");o.value=i;o.textContent=String(i);d.appendChild(o);}
+    for(let i=8;i<=21;i++){const o=document.createElement("option");o.value=i;o.textContent=String(i).padStart(2,"0")+":00";hh.appendChild(o);}})();
+  function renderLembrete(l){
+    if(!st.lemDirty){$("lemAtivo").checked=!!l.ativo;$("lemDia").value=String(l.dia||1);$("lemHora").value=String(l.hora||9);$("lemTitulo").value=l.titulo||"";$("lemMensagem").value=l.mensagem||"";}previaLembrete();
+    const s=$("lemStatus"),av=[];
+    if(!l.pushConfigurado)av.push("Falta configurar o serviço de notificações (OneSignal).");
+    if(l.ativo&&!l.agendador)av.push("O agendador ainda não está ligado: salve os ajustes de novo.");
+    if(av.length){s.className="status warn";s.textContent=av.join(" ");}
+    else{s.className="status ok";s.textContent=l.ativo?"Lembrete ligado: a partir do dia "+l.dia+" às "+String(l.hora).padStart(2,"0")+":00 de cada mês.":"Lembrete desligado.";}
+  }
+  function previaLembrete(){
+  const ap=((st.admin&&st.admin.aptos&&st.admin.aptos[0])||{}).apto||"101";
+  const nm=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][Number(mes().slice(5,7))-1]||"";
+  const sub=t=>t.replace(/\{apto\}/gi,ap).replace(/\{m[eê]s\}/gi,nm);
+  const ti=sub($("lemTitulo").value.trim()||"Leitura do gás de {mês}"),tx=sub($("lemMensagem").value.trim()||"Apto {apto}: falta lançar a leitura do relógio. Toque para abrir o app.");
+  $("lemPrevia").textContent="Prévia: "+ti+" — "+tx;
+}
+$("lemForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!st.admin)return;
+  $("lemSalvar").disabled=true;
+  try{
+    const a=await call("adminSalvarLembrete",st.sess.pin,{ativo:$("lemAtivo").checked,dia:+$("lemDia").value,hora:+$("lemHora").value,titulo:$("lemTitulo").value,mensagem:$("lemMensagem").value});
+    st.lemDirty=false;
+    if(st.adminDirty){st.admin.lembrete=a.lembrete;renderLembrete(a.lembrete||{});}else{setAdmin(a);renderAdmin(true);}
+    toast("Notificação salva.");
+  }catch(err){toast(errMsg(err));}
+  finally{$("lemSalvar").disabled=false;}
+});
+$("lemTeste").addEventListener("click",async()=>{
+    $("lemTeste").disabled=true;
+    try{toast(await call("adminTestarLembrete",st.sess.pin,{titulo:$("lemTitulo").value,mensagem:$("lemMensagem").value}));}catch(err){toast(errMsg(err));}
+    finally{$("lemTeste").disabled=false;}
+  });
+  $("avisoForm").addEventListener("submit",async e=>{e.preventDefault();
+    const titulo=$("avisoTitulo").value.trim()||"Aviso do condomínio",texto=$("avisoTexto").value.trim();
+    if(!texto){toast("Escreva a mensagem do aviso.");$("avisoTexto").focus();return;}
+    const notificar=$("avisoNotificar").checked;
+    if(!confirm("Publicar este aviso no mural"+(notificar?" e enviar aos celulares":"")+"?\n\n"+titulo+"\n"+texto))return;
+    $("avisoEnviar").disabled=true;
+    try{toast(await call("adminEnviarAviso",st.sess.pin,{titulo:titulo,texto:texto,notificar:notificar}));$("avisoTexto").value="";$("avisoTitulo").value="";st.avisos=null;}catch(err){toast(errMsg(err));}
+    finally{$("avisoEnviar").disabled=false;}
+  });
+
+  // ---------- mural de avisos ----------
+  async function loadMural(){
+    if(!st.sess)return;
+    const box=$("muralLista");if(!st.avisos){box.innerHTML='<p class="hint">Carregando avisos…</p>';$("muralVazio").hidden=true;}
+    try{st.avisos=await call("obterAvisos",st.sess.apto,st.sess.pin);}catch(err){box.innerHTML="";toast(errMsg(err));return;}
+    renderMural();
+  }
+  function dataAviso(s){const m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" às "+m[4]+"h"+m[5]:String(s||"");}
+  function renderMural(){
+    const box=$("muralLista"),lst=st.avisos||[];box.innerHTML="";$("muralVazio").hidden=lst.length>0;
+    lst.forEach(a=>{const c=document.createElement("article");c.className="aviso";
+      const hd=document.createElement("div");hd.className="aviso-h";
+      const t=document.createElement("strong");t.textContent=a.titulo||"Aviso do condomínio";
+      const d=document.createElement("time");d.textContent=dataAviso(a.em);
+      hd.appendChild(t);hd.appendChild(d);c.appendChild(hd);
+      const p=document.createElement("p");p.textContent=a.texto;c.appendChild(p);
+      if(isAdmin()){const bt=document.createElement("button");bt.type="button";bt.className="linkbtn";bt.textContent="Remover do mural";
+        bt.addEventListener("click",async()=>{if(!confirm("Remover este aviso do mural?"))return;bt.disabled=true;
+          try{st.avisos=await call("adminApagarAviso",st.sess.pin,a.id);renderMural();toast("Aviso removido do mural.");}catch(err){bt.disabled=false;toast(errMsg(err));}});
+        c.appendChild(bt);}
+      box.appendChild(c);});
+  }
+  $("addApto").addEventListener("click",()=>{const v=$("novoApto").value.trim();if(!v||!st.admin)return;
+    if(st.admin.aptos.some(x=>x.apto===v)){toast("Esse apto já existe.");return;}
+    st.admin.aptos.push({apto:v,pin:"",de:""});sujo();$("novoApto").value="";renderAdmin();toast("Toque em Salvar ajustes; o PIN é gerado na hora.");});
+  $("cfgForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!st.admin)return;
+    $("cfgSalvar").disabled=true;
+    try{
+      setAdmin(await call("adminSalvar",st.sess.pin,{nome:$("cfgNome").value,preco:parseNum($("cfgPreco").value),aptos:st.admin.aptos}));
+      renderAdmin(true);await refresh();toast("Ajustes salvos.");
+    }catch(err){toast(errMsg(err));}
+    finally{$("cfgSalvar").disabled=false;}
+  });
+  $("copiarPins").addEventListener("click",async()=>{
+    if(!st.admin)return;
+    const txt="PINs do app de leitura de gás — "+(st.admin.nome||"Condomínio")+"\n"+st.admin.aptos.map(x=>"Apto "+x.apto+": "+x.pin).join("\n");
+    try{await navigator.clipboard.writeText(txt);toast("Lista copiada.");}catch(e){toast("Não consegui copiar. Os PINs também estão na planilha, aba Aptos.");}
+  });
+
+  // ---------- água ----------
+// A conta é lançada só pela administração. Rateio: % de uso comum dividido igual entre os aptos; o resto, por pessoa.
+// A regra de cada mês vem do log de regras (st.regras): vale a última registrada com vigência até aquele mês.
+st.agua=[];st.regras=[];st.mesAtual=monthNow();st.aguaEdit=false;st.aguaFormMes=null;st.aguaFoto=null;
+const DESDE_INICIO="2000-01";
+function aguaDoMes(m){return st.agua.find(r=>r.mes===m)||null;}
+function aguaAnterior(m){let b=null;st.agua.forEach(r=>{if(r.mes<m&&r.leitura!=null&&isFinite(r.leitura)&&(!b||r.mes>b.mes))b=r;});return b;}
+function regraDoMes(m){let r=null;st.regras.forEach(x=>{if(x.vigenteDesde<=m&&(!r||x.vigenteDesde>r.vigenteDesde||(x.vigenteDesde===r.vigenteDesde&&x.id>r.id)))r=x;});
+return r||{id:0,vigenteDesde:DESDE_INICIO,pctComum:10,pctPessoas:90,alteradoEm:null,observacao:"Padrão"};}
+function desdeLabel(m){return m===DESDE_INICIO?"o início":monthLabel(m);}
+function pct(n){return n==null||!isFinite(n)?"—":n.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";}
+function numCampo(n,d){return n.toLocaleString("pt-BR",{useGrouping:false,minimumFractionDigits:d||0,maximumFractionDigits:d==null?3:d});}
+function fmtM3(n){return n==null||!isFinite(n)?"—":n.toLocaleString("pt-BR",{maximumFractionDigits:3});}
+function mesCurto(m){return m.slice(5)+"/"+m.slice(2,4);}
+function dataHora(s){if(!s)return"—";const d=new Date(s);return isNaN(d)?String(s):d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}
+function ordemAptos(lista){return lista.slice().sort((x,y)=>{const i=st.aptos.indexOf(x),j=st.aptos.indexOf(y);return((i<0?999:i)-(j<0?999:j))||x.localeCompare(y);});}
+function pessoasSugeridas(m){const o={};st.aptos.forEach(a=>{const r=cur(a,m)||prevReading(a,m);o[a]=r&&isFinite(r.moradores)?r.moradores:0;});return o;}
+function ratear(valor,pessoas,regra){
+const aptos=ordemAptos(Object.keys(pessoas)),n=aptos.length,tot=aptos.reduce((s,a)=>s+(+pessoas[a]||0),0);
+const comum=valor*regra.pctComum/100,priv=valor*regra.pctPessoas/100,porApto=n?comum/n:0,porPessoa=tot?priv/tot:0;
+return{n,totPessoas:tot,comum,priv,porApto,porPessoa,linhas:aptos.map(a=>{const p=+pessoas[a]||0;return{apto:a,pessoas:p,comum:porApto,priv:porPessoa*p,total:porApto+porPessoa*p};})};
+}
+function lerPessoasForm(){const o={};document.querySelectorAll("#aguaPessoas input[data-apto]").forEach(i=>{o[i.dataset.apto]=Math.max(0,parseInt(i.value,10)||0);});return o;}
+
+function abrirAguaForm(){
+const m=mes(),a=aguaDoMes(m);st.aguaFormMes=m;st.aguaFoto=null;
+$("aguaFormTit").textContent=a?"Corrigir conta de água":"Lançar conta de água";$("aguaFormMeta").textContent=monthLabel(m);
+$("aguaValor").value=a?fmtBRL(a.valor):"";$("aguaLeitura").value=a&&a.leitura!=null?numCampo(a.leitura):"";
+$("aguaPreview").hidden=!(a&&a.fotoId);if(a&&a.fotoId)$("aguaPreviewImg").src=fotoUrl(a.fotoId,1000);
+$("aguaFotoTxt").textContent="";$("aguaFotoCam").value="";$("aguaFotoGal").value="";$("aguaOcrStatus").hidden=true;st.aguaFotoInteira=null;st.aguaOcr=null;
+$("aguaExcluir").hidden=!a;$("aguaCancelar").hidden=!a;$("aguaConfirmDel").hidden=true;
+const sug=pessoasSugeridas(m),box=$("aguaPessoas");box.innerHTML="";
+st.aptos.forEach(ap=>{
+const v=a&&a.pessoas&&a.pessoas[ap]!=null?a.pessoas[ap]:sug[ap];
+const it=document.createElement("div");it.className="p";
+const b=document.createElement("b");b.textContent=ap;
+const stp=document.createElement("div");stp.className="stepper";
+const me=document.createElement("button");me.type="button";me.textContent="−";me.setAttribute("aria-label","Menos uma pessoa no apto "+ap);
+const inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="50";inp.inputMode="numeric";inp.value=v;inp.dataset.apto=ap;inp.setAttribute("aria-label","Pessoas no apto "+ap);
+const ma=document.createElement("button");ma.type="button";ma.textContent="+";ma.setAttribute("aria-label","Mais uma pessoa no apto "+ap);
+const marca=()=>{const dif=(parseInt(inp.value,10)||0)!==(sug[ap]||0);it.classList.toggle("alterado",dif);it.title=dif?"No gás: "+(sug[ap]||0)+" pessoa(s)":"";renderAgua();};
+me.addEventListener("click",()=>{inp.value=Math.max(0,(parseInt(inp.value,10)||0)-1);marca();});
+ma.addEventListener("click",()=>{inp.value=Math.min(50,(parseInt(inp.value,10)||0)+1);marca();});
+inp.addEventListener("input",marca);
+stp.append(me,inp,ma);it.append(b,stp);box.appendChild(it);
+const dif=(v||0)!==(sug[ap]||0);it.classList.toggle("alterado",dif);it.title=dif?"No gás: "+(sug[ap]||0)+" pessoa(s)":"";
+});
+}
+
+function renderAgua(){
+const m=mes(),a=aguaDoMes(m),adm=isAdmin(),editando=adm&&(st.aguaEdit||!a);
+$("aguaTitle").textContent="Água de "+monthLabel(m);
+if(editando&&st.aguaFormMes!==m)abrirAguaForm();
+if(!editando)st.aguaFormMes=null;
+$("aguaForm").hidden=!editando;
+$("aguaEditarBox").hidden=!(adm&&a&&!editando);
+const vz=$("aguaVazio");
+if(!a&&!adm){vz.hidden=false;vz.textContent=st.loaded?"A administração ainda não lançou a conta de água de "+monthLabel(m)+".":"Carregando…";}else vz.hidden=true;
+$("aguaCsvMes").hidden=!a;$("aguaCsvTudo").hidden=!st.agua.length;
+let d=null,previa=false;
+if(editando){
+const v=parseNum($("aguaValor").value),l=parseNum($("aguaLeitura").value),ant=aguaAnterior(m),h=$("aguaLeituraHint");
+h.textContent=ant?"Mês anterior ("+mesCurto(ant.mes)+"): "+fmtM3(ant.leitura)+" m³"+(l!=null?" · consumo "+fmtM3(l-ant.leitura)+" m³":""):"Sem leitura anterior do hidrômetro.";
+h.className="hint"+(ant&&l!=null&&l<ant.leitura?" status bad":"");
+if(v!=null&&v>0){d={valor:v,leitura:l,pessoas:lerPessoasForm()};previa=true;}
+}else if(a)d=a;
+$("aguaResultado").hidden=!d;
+if(!d)return;
+const regra=regraDoMes(m),r=ratear(d.valor,d.pessoas||{},regra),ant=aguaAnterior(m),cons=d.leitura!=null&&ant?d.leitura-ant.leitura:null;
+$("aguaResTit").textContent=previa?"Prévia do rateio (ainda não salvo)":"Rateio de "+monthLabel(m);
+const stats=[["Valor da conta","R$ "+fmtBRL(d.valor)],["Consumo do prédio",cons!=null?fmtM3(cons)+" m³":(d.leitura!=null?fmtM3(d.leitura)+" m³ (leitura)":"—")],["Pessoas",String(r.totPessoas)],["Uso comum por apto","R$ "+fmtBRL(r.porApto)],["Uso privado por pessoa","R$ "+fmtBRL(r.porPessoa)]];
+$("aguaSummary").innerHTML="";stats.forEach(s=>{const x=document.createElement("div");x.className="stat";x.innerHTML='<div class="k"></div><div class="v"></div>';x.firstChild.textContent=s[0];x.lastChild.textContent=s[1];$("aguaSummary").appendChild(x);});
+$("aguaRegraAplicada").textContent="Regra aplicada em "+monthLabel(m)+": "+pct(regra.pctComum)+" uso comum (igual para os "+r.n+" aptos) e "+pct(regra.pctPessoas)+" uso privado (por pessoa). Vigente desde "+desdeLabel(regra.vigenteDesde)+(regra.observacao?" · "+regra.observacao:"")+".";
+$("aguaRegraAplicada").className="banner"+(r.totPessoas?"":" bad");
+const tb=$("aguaBody");tb.innerHTML="";
+r.linhas.forEach(x=>{const tr=document.createElement("tr");if(st.sess&&st.sess.apto===x.apto)tr.className="eu";
+[[x.apto,""],[String(x.pessoas),"num"],[fmtBRL(x.comum),"num"],[fmtBRL(x.priv),"num"],[fmtBRL(x.total),"num"]].forEach(c=>{const td=document.createElement("td");td.textContent=c[0];if(c[1])td.className=c[1];tr.appendChild(td);});tb.appendChild(tr);});
+const ft=$("aguaFoot");ft.innerHTML="";const tr=document.createElement("tr");
+[["Total",""],[String(r.totPessoas),"num"],[fmtBRL(r.comum),"num"],[fmtBRL(r.totPessoas?r.priv:0),"num"],[fmtBRL(r.comum+(r.totPessoas?r.priv:0)),"num"]].forEach(c=>{const td=document.createElement("td");td.textContent=c[0];if(c[1])td.className=c[1];tr.appendChild(td);});ft.appendChild(tr);
+const nota=$("aguaNota");nota.textContent=(r.totPessoas?"":"Nenhuma pessoa informada: a parte de uso privado não foi distribuída. ")+"Uso comum = "+pct(regra.pctComum)+" da conta ÷ "+r.n+" apartamentos. Uso privado = "+pct(regra.pctPessoas)+" da conta ÷ "+r.totPessoas+" pessoas × pessoas do apto. Valores arredondados aos centavos."+(a&&a.atualizadoEm&&!previa?" Lançado em "+dataHora(a.atualizadoEm)+".":"");
+if(!previa&&a&&a.fotoId){const bt=document.createElement("button");bt.type="button";bt.className="linkbtn";bt.textContent="Ver foto do hidrômetro";bt.addEventListener("click",()=>{$("lightImg").src=fotoUrl(a.fotoId,1400);$("lightbox").hidden=false;});nota.append(" ",bt);}
+}
+$("aguaEditar").addEventListener("click",()=>{st.aguaEdit=true;st.aguaFormMes=null;renderAgua();$("aguaForm").scrollIntoView({behavior:"smooth",block:"start"});});
+$("aguaCancelar").addEventListener("click",()=>{st.aguaEdit=false;st.aguaFormMes=null;renderAgua();});
+["aguaValor","aguaLeitura"].forEach(id=>$(id).addEventListener("input",renderAgua));
+$("aguaBtnCam").addEventListener("click",()=>mostrarGuia("agua"));
+$("aguaBtnGal").addEventListener("click",()=>{$("aguaFotoGal").value="";$("aguaFotoGal").click();});
+["aguaFotoCam","aguaFotoGal"].forEach(id=>$(id).addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)aguaArquivo(f);}));
+async function aguaArquivo(f){
+let img;try{img=await carregarImagem(f);}catch(err){toast("Não consegui abrir essa imagem. Tente outra foto.");return;}
+const url=await recortar(img);URL.revokeObjectURL(img.src);
+if(!url)return; // cancelou
+st.aguaFoto=url.split(",")[1];st.aguaFotoInteira=cr.inteira?cr.inteira.split(",")[1]:null;cr.inteira=null;st.aguaOcr=null;
+$("aguaPreviewImg").src=url;$("aguaPreview").hidden=false;$("aguaFotoTxt").textContent="Foto pronta; vai junto ao salvar.";
+if(st.leituraAuto)lerHidrometro();else aguaStatus("warn","Leitura automática desligada. Digite o número do hidrômetro.");
+}
+function aguaStatus(kind,node){const s=$("aguaOcrStatus");s.className="status"+(kind?" "+kind:"");s.innerHTML="";if(typeof node==="string")s.textContent=node;else s.appendChild(node);s.hidden=false;}
+async function lerHidrometro(tentativa){
+tentativa=tentativa||0;const foto=st.aguaFoto;if(!foto)return;
+const sp=document.createElement("span");sp.className="row";sp.innerHTML='<span class="spin"></span>';sp.appendChild(document.createTextNode(tentativa?"O serviço de leitura está ocupado. Tentando de novo…":"Lendo os números do hidrômetro…"));aguaStatus("",sp);
+const falha=msg=>{const w=document.createElement("span");w.className="row";w.appendChild(document.createTextNode(msg+" "));const b=document.createElement("button");b.type="button";b.className="btn ghost sm";b.textContent="Tentar de novo";b.addEventListener("click",()=>lerHidrometro());w.appendChild(b);aguaStatus("warn",w);};
+try{
+const ant=aguaAnterior(st.aguaFormMes||mes());
+const r=await call("lerFotoAgua",st.sess.pin,foto,{anterior:ant?ant.leitura:null,inteira:st.aguaFotoInteira||null});
+if(foto!==st.aguaFoto)return; // trocaram a foto enquanto lia
+if(r.erro==="sem_chave"){aguaStatus("warn","Leitura automática desligada. Digite o número do hidrômetro.");return;}
+if(r.erro==="api"&&!tentativa){await new Promise(ok=>setTimeout(ok,3000));if(foto===st.aguaFoto)lerHidrometro(1);return;}
+if(r.erro){falha("Não consegui ler a foto agora. Digite o número ou tente de novo em instantes.");return;}
+st.aguaOcr=r;
+const v=typeof r.leitura==="number"?r.leitura:parseNum((r.inteiros||"")+(r.decimais?","+r.decimais:""));
+if(v==null){aguaStatus("bad",r.observacao||"Não consegui ler o hidrômetro. Tire outra foto mais de perto ou digite o número.");return;}
+$("aguaLeitura").value=numCampo(v,(r.decimais||"").length);renderAgua();
+const wrap=document.createElement("span");wrap.className="row";
+const dial=document.createElement("span");dial.className="dial";
+(r.inteiros||String(Math.floor(v))).split("").forEach(d=>{const b=document.createElement("b");b.textContent=d;dial.appendChild(b);});
+(r.decimais||"").split("").forEach(d=>{const b=document.createElement("b");b.className="red";b.textContent=d;dial.appendChild(b);});
+const u=document.createElement("span");u.className="unit";u.textContent="m³";dial.appendChild(u);
+const t=document.createElement("span");
+t.textContent=(r.confianca==="alta"?"Leitura com boa confiança.":r.confianca==="media"?"Confira os números antes de salvar.":"Pouca confiança: confira com atenção.")+(r.observacao?" "+r.observacao:"");
+wrap.append(dial,t);aguaStatus(r.confianca==="alta"?"ok":"warn",wrap);
+}catch(err){falha(errMsg(err));}
+}
+$("aguaForm").addEventListener("submit",async e=>{
+e.preventDefault();if(!isAdmin())return;
+const v=parseNum($("aguaValor").value),lt=$("aguaLeitura").value.trim(),l=parseNum(lt),p=lerPessoasForm();
+if(v==null||v<=0){toast("Informe o valor da conta de água.");$("aguaValor").focus();return;}
+if(lt&&(l==null||l<0)){toast("Confira a leitura do hidrômetro.");$("aguaLeitura").focus();return;}
+if(!Object.keys(p).some(k=>p[k]>0)){toast("Informe as pessoas de pelo menos um apartamento.");return;}
+$("aguaSalvar").disabled=true;$("aguaSalvar").textContent="Salvando…";
+try{const r=await call("adminSalvarAgua",st.sess.pin,{mes:mes(),valor:v,leitura:lt?l:null,pessoas:p,fotoBase64:st.aguaFoto||null});
+st.agua=r.agua;st.regras=r.regras;st.aguaEdit=false;st.aguaFormMes=null;st.aguaFoto=null;toast("Conta de água de "+monthLabel(mes())+" salva.");render();}
+catch(err){toast(errMsg(err));}
+finally{$("aguaSalvar").disabled=false;$("aguaSalvar").textContent="Salvar conta de água";}
+});
+$("aguaExcluir").addEventListener("click",()=>$("aguaConfirmDel").hidden=false);
+$("aguaDelNao").addEventListener("click",()=>$("aguaConfirmDel").hidden=true);
+$("aguaDelSim").addEventListener("click",async()=>{
+try{const r=await call("adminExcluirAgua",st.sess.pin,mes());st.agua=r.agua;st.regras=r.regras;st.aguaEdit=false;st.aguaFormMes=null;toast("Conta de água excluída.");render();}
+catch(err){toast(errMsg(err));}
+});
+function csvAgua(ms){
+const L=[["Mês","Apto","Pessoas","Uso comum (R$)","Uso privado (R$)","Total (R$)","Valor da conta (R$)","Hidrômetro geral (m³)","Regra: comum / privado","Regra vigente desde"].join(";")];
+ms.forEach(m=>{const a=aguaDoMes(m);if(!a)return;const g=regraDoMes(m),r=ratear(a.valor,a.pessoas||{},g);
+r.linhas.forEach(x=>L.push([m,x.apto,x.pessoas,fmtBRL(x.comum),fmtBRL(x.priv),fmtBRL(x.total),fmtBRL(a.valor),a.leitura!=null?fmtM3(a.leitura):"",pct(g.pctComum)+" / "+pct(g.pctPessoas),g.vigenteDesde===DESDE_INICIO?"início":g.vigenteDesde].map(csvCell).join(";")));});
+return "﻿"+L.join("\r\n");
+}
+function baixarTexto(nome,txt){const url=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));const el=document.createElement("a");el.href=url;el.download=nome;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}
+$("aguaCsvMes").addEventListener("click",()=>baixarTexto("rateio-agua-"+mes()+".csv",csvAgua([mes()])));
+$("aguaCsvTudo").addEventListener("click",()=>{const ms=st.agua.map(r=>r.mes).sort();if(!ms.length){toast("Ainda não há contas de água lançadas.");return;}baixarTexto("rateio-agua-historico.csv",csvAgua(ms));});
+
+// ---------- regra de rateio (administração) ----------
+function mesesProx(){const out=[];let y=+st.mesAtual.slice(0,4),mm=+st.mesAtual.slice(5,7);for(let i=0;i<13;i++){out.push(y+"-"+String(mm).padStart(2,"0"));mm++;if(mm>12){mm=1;y++;}}return out;}
+function calcRegra(){
+const c=parseNum($("regraComum").value),ok=c!=null&&c>=0&&c<=100;
+$("regraPessoas").value=ok?(Math.round((100-c)*100)/100).toLocaleString("pt-BR"):"";
+const d=$("regraDesde").value,av=$("regraAviso"),afetados=st.agua.filter(a=>a.mes>=d).map(a=>monthLabel(a.mes));
+if(afetados.length){av.textContent="A conta de água já lançada de "+afetados.join(", ")+" será recalculada com a nova regra.";av.hidden=false;}else av.hidden=true;
+}
+function renderRateio(){
+if(!isAdmin())return;
+const atual=regraDoMes(st.mesAtual);
+const stats=[["Uso comum",pct(atual.pctComum)],["Uso privado",pct(atual.pctPessoas)],["Vigente desde",desdeLabel(atual.vigenteDesde)]];
+$("regraAtual").innerHTML="";stats.forEach(s=>{const x=document.createElement("div");x.className="stat";x.innerHTML='<div class="k"></div><div class="v"></div>';x.firstChild.textContent=s[0];x.lastChild.textContent=s[1];$("regraAtual").appendChild(x);});
+const futuras=st.regras.filter(x=>x.vigenteDesde>st.mesAtual);
+$("regraAtualTxt").textContent="Regra que vale em "+monthLabel(st.mesAtual)+(atual.observacao?" · "+atual.observacao:"")+"."+(futuras.length?" Já agendada: "+futuras.map(x=>pct(x.pctComum)+" / "+pct(x.pctPessoas)+" a partir de "+monthLabel(x.vigenteDesde)).join("; ")+".":"");
+const sel=$("regraDesde");
+if(!sel.options.length||sel.options[0].value!==st.mesAtual){const keep=sel.value;sel.innerHTML="";mesesProx().forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=monthLabel(m);sel.appendChild(o);});if(keep&&keep>=st.mesAtual)sel.value=keep;}
+if(!st.regraDirty)$("regraComum").value=atual.pctComum.toLocaleString("pt-BR");
+calcRegra();
+const set=new Set([st.mesAtual]);st.agua.forEach(a=>set.add(a.mes));st.leituras.forEach(l=>set.add(l.mes));st.regras.forEach(x=>{if(x.vigenteDesde!==DESDE_INICIO)set.add(x.vigenteDesde);});
+const tm=$("regraMeses");tm.innerHTML="";
+[...set].sort().reverse().forEach(m=>{const g=regraDoMes(m),a=aguaDoMes(m),tr=document.createElement("tr");
+[[monthLabel(m),""],[pct(g.pctComum),"num"],[pct(g.pctPessoas),"num"],[desdeLabel(g.vigenteDesde),""],[a?"lançada · R$ "+fmtBRL(a.valor):(m>st.mesAtual?"futuro":"sem lançamento"),""]].forEach(c=>{const td=document.createElement("td");td.textContent=c[0];if(c[1])td.className=c[1];tr.appendChild(td);});tm.appendChild(tr);});
+const tl=$("regraLog");tl.innerHTML="";
+st.regras.slice().sort((x,y)=>y.id-x.id).forEach(g=>{const tr=document.createElement("tr");
+[[dataHora(g.alteradoEm),""],[desdeLabel(g.vigenteDesde),""],[pct(g.pctComum),"num"],[pct(g.pctPessoas),"num"],[g.observacao||"—",""]].forEach(c=>{const td=document.createElement("td");td.textContent=c[0];if(c[1])td.className=c[1];tr.appendChild(td);});tl.appendChild(tr);});
+}
+$("regraComum").addEventListener("input",()=>{st.regraDirty=true;calcRegra();});
+$("regraDesde").addEventListener("change",calcRegra);
+$("regraForm").addEventListener("submit",async e=>{
+e.preventDefault();if(!isAdmin())return;
+const c=parseNum($("regraComum").value);
+if(c==null||c<0||c>100){toast("Informe um percentual de uso comum entre 0 e 100.");$("regraComum").focus();return;}
+const desde=$("regraDesde").value;
+$("regraSalvar").disabled=true;
+try{const r=await call("adminSalvarRegra",st.sess.pin,{pctComum:c,vigenteDesde:desde,observacao:$("regraObs").value});
+st.regras=r.regras;st.regraDirty=false;$("regraObs").value="";toast("Nova regra salva: vale a partir de "+monthLabel(desde)+".");render();}
+catch(err){toast(errMsg(err));}
+finally{$("regraSalvar").disabled=false;}
+});
+
+// ---------- render ----------
+  let ultimaSessaoAvisada=null;
+  function avisarApp(){   // conversa com a casca instalável (GitHub Pages), se o app estiver aberto dentro dela
+    const id=st.sess?((st.sess.papel==="admin"||st.sess.papel==="dev")?"admin":"apto-"+st.sess.apto):null;
+    if(id===ultimaSessaoAvisada)return;ultimaSessaoAvisada=id;
+    if(!window.OneSignalDeferred)return;
+    OneSignalDeferred.push(async function(OS){
+      try{
+        if(id){await OS.login(id);conviteLembrete(OS);}
+        else{await OS.logout();$("convLem").hidden=true;}
+      }catch(e){}
+    });
+  }
+  function conviteLembrete(OS){
+    let nao=false;try{nao=localStorage.getItem("gas-lembrete")==="nao";}catch(e){}
+    if(nao||!OS.Notifications.isPushSupported()||OS.Notifications.permission||(typeof Notification!=="undefined"&&Notification.permission==="denied"))return;
+    $("convLemTxt").textContent=st.sess&&st.sess.apto?"Receba um aviso no celular quando chegar a hora de lançar a leitura do apto "+st.sess.apto+".":"Receba um aviso no celular quando chegar a hora de lançar a leitura.";
+    $("convInst").hidden=true;$("convLem").hidden=false;
+  }
+  function render(){
+    avisarApp();
+    $("condoName").textContent=st.nome||"Condomínio";
+    renderLogin();renderChips();if(st.sel)updateCalc();
+    if(st.tab==="relatorio")renderReport();
+    if(st.tab==="mais")renderMais();
+    syncBnav();
+if(st.tab==="agua"&&isDev())renderAgua();
+if(st.tab==="rateio"&&isDev())renderRateio();
+  }
+  async function refresh(){
+    const d=await call("obterDados");
+    st.nome=d.nome;st.preco=d.preco;st.aptos=d.aptos;st.leituraAuto=d.leituraAuto;st.leituras=d.leituras;st.agua=d.agua||[];st.regras=d.regras||[];st.mesAtual=d.mesAtual||monthNow();st.loaded=true;
+    if(st.sess&&st.sess.apto&&st.aptos.indexOf(st.sess.apto)<0){st.sess=null;saveSess();}
+    render();
+  }
+
+  try{const s=JSON.parse(localStorage.getItem("gas-sess")||"null");if(s&&s.pin)st.sess=s;}catch(e){}
+  render();
+  refresh().then(async()=>{
+    if(!st.sess)return;
+    try{const r=await call("entrar",st.sess.apto,st.sess.pin);if(r.papel!==st.sess.papel){st.sess=null;saveSess();render();toast("Seu PIN mudou. Entre de novo.");return;}}catch(e){}
+    if(!isAdmin())openForm(st.sess.apto);
+  })
+    .catch(err=>banner("Não foi possível carregar os dados: "+errMsg(err),true));
+  setInterval(()=>{if(!st.sel&&document.visibilityState==="visible")refresh().catch(()=>{});},60000);
 })();
 </script>
-  <script>window.addEventListener("message",function(e){var d=e.data;if(!d||d.tipo!=="gas-sessao")return;if(!/(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin))return;OneSignalDeferred.push(async function(OS){try{if(d.id){await OS.login(d.id);if(!OS.Notifications.permission)OS.Slidedown.promptPush();}else{await OS.logout();}}catch(err){}});});</script>
+
+<div class="convite" id="convLem" hidden role="dialog" aria-label="Ativar lembretes">
+  <span class="ic" aria-hidden="true">🔔</span>
+  <div><strong>Ativar lembretes</strong><span id="convLemTxt"></span></div>
+  <button type="button" id="convLemOk">Ativar</button>
+  <button type="button" class="x" id="convLemX" aria-label="Agora não">✕</button>
+</div>
+<div class="convite" id="convInst" hidden role="dialog" aria-label="Instalar o app">
+  <img src="icon-192.png" alt="">
+  <div><strong>Instalar o app</strong><span id="convInstTxt">Fica na tela inicial e abre em tela cheia.</span></div>
+  <button type="button" id="convInstOk">Instalar</button>
+  <button type="button" class="x" id="convInstX" aria-label="Agora não">✕</button>
+</div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  function guardar(k){try{localStorage.setItem(k,"nao");}catch(e){}}
+  function dispensado(k){try{return localStorage.getItem(k)==="nao";}catch(e){return false;}}
+  // lembretes: o pedido de permissão do celular só aparece depois do toque em "Ativar"
+  $("convLemOk").addEventListener("click",()=>{$("convLem").hidden=true;
+    OneSignalDeferred.push(async OS=>{try{await OS.Notifications.requestPermission();}catch(e){}});});
+  $("convLemX").addEventListener("click",()=>{$("convLem").hidden=true;guardar("gas-lembrete");});
+  // service worker: permite instalar e guarda a tela para abrir mais rápido
+  if("serviceWorker" in navigator)navigator.serviceWorker.getRegistration("./").then(r=>r||navigator.serviceWorker.register("sw.js")).catch(()=>{});
+  // convite para instalar
+  const instalado=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+  let pedido=null;
+  function mostrarInstalar(){if(instalado||dispensado("gas-instalar")||!$("convLem").hidden)return;$("convInst").hidden=false;}
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedido=e;mostrarInstalar();});
+  $("convInstOk").addEventListener("click",async()=>{$("convInst").hidden=true;if(pedido){pedido.prompt();try{await pedido.userChoice;}catch(e){}pedido=null;}});
+  $("convInstX").addEventListener("click",()=>{$("convInst").hidden=true;guardar("gas-instalar");});
+  window.addEventListener("appinstalled",()=>{$("convInst").hidden=true;});
+  if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!instalado){$("convInstTxt").textContent="Toque em Compartilhar e depois em “Adicionar à Tela de Início”.";$("convInstOk").hidden=true;mostrarInstalar();}
+})();
+</script>
 </body>
 </html>
