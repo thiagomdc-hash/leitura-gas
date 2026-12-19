@@ -581,6 +581,10 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px">
     <div><div class="hint" style="margin:0">Conectado como</div><strong id="maisWho">—</strong></div>
   </div>
+  <div class="panel" id="maisLem" hidden style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px">
+    <div><div class="hint" style="margin:0">Lembretes no celular</div><strong id="maisLemTxt">—</strong></div>
+    <button class="btn sm" id="maisLemBtn" type="button" hidden>Ativar</button>
+  </div>
   <div id="maisAdm" hidden>
     <div class="section-h"><h2>Administração</h2></div>
     <div class="maislist" id="maisList"></div>
@@ -1095,7 +1099,27 @@ else if(x.r.vazio){pill.className="pill vazio";pill.textContent="vazio";}
       const b=document.createElement("button");b.type="button";b.innerHTML='<span></span><span aria-hidden="true" style="color:var(--muted)">›</span>';b.firstChild.textContent=t.textContent;
       b.addEventListener("click",()=>{setTab(t.dataset.tab);window.scrollTo(0,0);});L.appendChild(b);});
     $("maisAdm").hidden=!n;
+    atualizarLembretes();
   }
+  // lembretes: estado neste celular e botão para ativar (também depois de fechar o convite)
+  function atualizarLembretes(){
+    const box=$("maisLem");if(!st.sess||!window.OneSignalDeferred){box.hidden=true;return;}
+    OneSignalDeferred.push(async function(OS){
+      const txt=$("maisLemTxt"),btn=$("maisLemBtn");btn.hidden=true;box.hidden=false;
+      const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),instalado=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+      if(!OS.Notifications.isPushSupported()){txt.textContent=ios&&!instalado?"No iPhone, instale o app na Tela de Início para receber.":"Este navegador não recebe notificações.";return;}
+      if(typeof Notification!=="undefined"&&Notification.permission==="denied"){txt.textContent="Bloqueados. Libere as notificações nas configurações do navegador.";return;}
+      if(OS.Notifications.permission&&OS.User.PushSubscription.optedIn!==false){txt.textContent="Ativados neste celular.";return;}
+      txt.textContent="Desativados neste celular.";btn.hidden=false;
+    });
+  }
+  $("maisLemBtn").addEventListener("click",()=>{
+    try{localStorage.removeItem("gas-lembrete");}catch(e){}
+    OneSignalDeferred.push(async function(OS){
+      try{await OS.Notifications.requestPermission();if(OS.Notifications.permission&&OS.User.PushSubscription.optedIn===false)await OS.User.PushSubscription.optIn();}catch(e){}
+      atualizarLembretes();
+    });
+  });
   $("maisSair").addEventListener("click",()=>$("sair").click());
   $("lightbox").addEventListener("click",()=>$("lightbox").hidden=true);
 
