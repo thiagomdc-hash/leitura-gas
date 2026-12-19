@@ -225,12 +225,21 @@ header.top .wrap{padding-bottom:12px}
 .repbtns .btn{border-radius:12px;min-height:46px;padding:10px 12px}
 .repbtns .btn.ghost{background:var(--surface);border:1px solid var(--line)}
 .replist{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.reprow{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:48px;width:100%;background:none;border:0;border-bottom:1px solid var(--sunk);text-align:left;font:inherit;color:inherit;cursor:pointer}
+/* tabela do relatório: AP · Pessoas · Anterior · Atual · Consumo, sem rolagem lateral */
+.reprow,.rephead{display:grid;grid-template-columns:2.6rem 3.3rem minmax(0,1fr) minmax(0,1fr) 3.9rem;align-items:center;column-gap:6px;padding:0 10px;width:100%;box-sizing:border-box}
+.rephead{min-height:34px;background:var(--sunk);font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.reprow{min-height:44px;background:none;border:0;border-bottom:1px solid var(--sunk);text-align:left;font:inherit;color:inherit;cursor:pointer}
 .reprow:last-child{border-bottom:0}
-.reprow .dot{width:8px;height:8px;border-radius:50%;flex:none}
-.reprow .ap{width:64px;font-weight:700;flex:none}
-.reprow .ln{flex:1;min-width:0;font-family:var(--f-mono);font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.reprow .cs{font-family:var(--f-mono);font-size:.85rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rephead .n,.reprow .n{text-align:right}
+.rephead .c,.reprow .c{text-align:center}
+.reprow .ap{font-weight:700;display:flex;align-items:center;gap:5px;font-size:.95rem}
+.reprow .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.reprow .pe{font-weight:600;font-size:.9rem}
+.reprow .lt{font-size:.8rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:clip}
+.reprow .lt.atu{color:var(--fg)}
+.reprow .st{grid-column:3 / span 2;text-align:center;font-size:.78rem;color:var(--muted);font-style:italic}
+.reprow .cs{font-size:.85rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:350px){.reprow,.rephead{padding:0 8px;column-gap:4px;grid-template-columns:2.4rem 3.1rem minmax(0,1fr) minmax(0,1fr) 3.5rem}.reprow .lt{font-size:.72rem}.reprow .cs{font-size:.78rem}.rephead{font-size:.58rem}}
 .maislist{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .maislist button{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px;border:0;border-bottom:1px solid var(--sunk);background:none;font:600 .95rem var(--f-body);color:var(--fg);cursor:pointer;text-align:left}
 .maislist button:last-child{border-bottom:0}
@@ -586,6 +595,13 @@ header.top .wrap{padding-bottom:12px}
   <div class="panel" id="maisLem" hidden style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px">
     <div><div class="hint" style="margin:0">Lembretes no celular</div><strong id="maisLemTxt">—</strong></div>
     <button class="btn sm" id="maisLemBtn" type="button" hidden>Ativar</button>
+  </div>
+  <div id="maisMan" hidden>
+    <div class="section-h"><h2>Manual do app</h2></div>
+    <div class="maislist">
+      <button type="button" id="manMorador"><span>Guia do morador (PDF)</span><span aria-hidden="true" style="color:var(--muted)">↓</span></button>
+      <button type="button" id="manAdmin" hidden><span>Guia da administração (PDF)</span><span aria-hidden="true" style="color:var(--muted)">↓</span></button>
+    </div>
   </div>
   <div id="maisAdm" hidden>
     <div class="section-h"><h2>Administração</h2></div>
@@ -1062,14 +1078,18 @@ else if(x.r.vazio){pill.className="pill vazio";pill.textContent="vazio";}
     const c=$("repCards");c.innerHTML='<div class="repcard dark"><span class="k">Consumo do mês</span><span class="v"></span><span class="u">m³</span></div><div class="repcard"><span class="k">Moradores</span><span class="v"></span><span class="u">no prédio</span></div>';
     const v=c.querySelectorAll(".v");v[0].textContent=fmt(cons);v[1].textContent=String(mor);
     const L=$("repList");L.innerHTML="";
+    const hd=document.createElement("div");hd.className="rephead";
+    hd.innerHTML='<span>AP</span><span class="c">Pessoas</span><span class="c">Anterior</span><span class="c">Atual</span><span class="n">Consumo</span>';L.appendChild(hd);
     rs.forEach(x=>{
       const sit=situacao(x),cor=sit==="lançado"?"var(--ok)":sit==="conferir"?"var(--bad)":sit==="pendente"?"var(--warn)":"var(--muted)";
       const b=document.createElement("button");b.type="button";b.className="reprow";
-      const dot=document.createElement("span");dot.className="dot";dot.style.background=cor;
-      const ap=document.createElement("span");ap.className="ap";ap.textContent="Apto "+x.apto;
-      const ln=document.createElement("span");ln.className="ln";ln.textContent=!x.r?"pendente":x.r.vazio?"apartamento vazio":(x.p?fmt(x.p.leitura):"—")+" → "+fmt(x.r.leitura);
-      const cs=document.createElement("span");cs.className="cs";cs.style.color=sit==="lançado"?"var(--ok)":cor;cs.textContent=x.cons!=null?fmt(x.cons):"—";
-      b.append(dot,ap,ln,cs);
+      const el=(cls,txt)=>{const e=document.createElement("span");e.className=cls;e.textContent=txt;return e;};
+      const ap=el("ap","");const dot=el("dot","");dot.style.background=cor;ap.append(dot,document.createTextNode(x.apto));
+      const pe=el("pe c",x.r&&!x.r.vazio&&x.r.moradores!=null?String(x.r.moradores):x.r&&x.r.vazio?"0":"—");
+      const cs=el("cs n",x.cons!=null?fmt(x.cons):"—");cs.style.color=sit==="lançado"?"var(--ok)":cor;
+      if(!x.r||x.r.vazio)b.append(ap,pe,el("st",!x.r?"pendente":"vazio"),cs);
+      else b.append(ap,pe,el("lt c",x.p?fmt(x.p.leitura):"—"),el("lt c atu",fmt(x.r.leitura)),cs);
+      b.setAttribute("aria-label","Apto "+x.apto+": "+(!x.r?"pendente":x.r.vazio?"vazio":(x.r.moradores||0)+" pessoas, anterior "+(x.p?fmt(x.p.leitura):"sem leitura")+", atual "+fmt(x.r.leitura)+", consumo "+(x.cons!=null?fmt(x.cons):"—")+" metros cúbicos"));
       const temGraf=podeVerGrafico(x.apto)&&serieConsumo(x.apto,mes(),12).some(d=>d.cons!==null&&d.cons>=0);
       if(temGraf)b.addEventListener("click",()=>abrirGrafico(x.apto));
       else if(x.r&&x.r.fotoId)b.addEventListener("click",()=>{$("lightImg").src=fotoUrl(x.r.fotoId,1400);$("lightbox").hidden=false;});
@@ -1101,6 +1121,7 @@ else if(x.r.vazio){pill.className="pill vazio";pill.textContent="vazio";}
       const b=document.createElement("button");b.type="button";b.innerHTML='<span></span><span aria-hidden="true" style="color:var(--muted)">›</span>';b.firstChild.textContent=t.textContent;
       b.addEventListener("click",()=>{setTab(t.dataset.tab);window.scrollTo(0,0);});L.appendChild(b);});
     $("maisAdm").hidden=!n;
+    $("maisMan").hidden=!st.sess;$("manAdmin").hidden=!isAdmin();
     atualizarLembretes();
   }
   // lembretes: estado neste celular e botão para ativar (também depois de fechar o convite)
@@ -1115,6 +1136,15 @@ else if(x.r.vazio){pill.className="pill vazio";pill.textContent="vazio";}
       txt.textContent="Desativados neste celular.";btn.hidden=false;
     });
   }
+  // manuais: o servidor só entrega o PDF para quem entrou com PIN válido
+  async function baixarManual(qual,btn){
+    const t=btn.firstChild,txt=t.textContent;btn.disabled=true;t.textContent="Baixando…";
+    try{const r=await call("obterManual",st.sess.apto,st.sess.pin,qual);baixarPDF_(r.nome,r.base64);}
+    catch(err){toast(errMsg(err));}
+    finally{btn.disabled=false;t.textContent=txt;}
+  }
+  $("manMorador").addEventListener("click",e=>baixarManual("morador",e.currentTarget));
+  $("manAdmin").addEventListener("click",e=>baixarManual("admin",e.currentTarget));
   $("maisLemBtn").addEventListener("click",()=>{
     try{localStorage.removeItem("gas-lembrete");}catch(e){}
     OneSignalDeferred.push(async function(OS){
